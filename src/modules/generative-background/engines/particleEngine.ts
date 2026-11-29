@@ -27,7 +27,36 @@ export function generateParticleSvg(
   const cosD = Math.cos(dirRad);
   const sinD = Math.sin(dirRad);
 
-  if (params.distribution === 'halftone' || params.distribution === 'wave') {
+  if (params.distribution === 'polka') {
+    const aspect = width / Math.max(1, height);
+    const cols = Math.max(4, Math.round(Math.sqrt(targetCount * 0.5 * aspect)));
+    const rows = Math.max(4, Math.round((targetCount * 0.5) / cols));
+    const cellW = width / cols;
+    const cellH = height / rows;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const stagger = r % 2 === 1 ? cellW * 0.5 : 0;
+        const x = (c + 0.5) * cellW + stagger;
+        const y = (r + 0.5) * cellH;
+        const compWeight = evaluateCompositionWeight(
+          clamp(x / width, 0, 1),
+          clamp(y / height, 0, 1),
+          composition
+        );
+        if (compWeight < 0.14) continue;
+        const radius = Math.max(
+          4,
+          params.dotSize * 1.15 * params.density * (1 + rng.range(-0.2, 0.2) * params.sizeVariation)
+        );
+        const color = rng.pick(colors);
+        const op = round2(clamp(params.opacity * colorConfig.opacity * (0.55 + 0.45 * compWeight), 0.15, 1));
+        elements.push(
+          `    <circle cx="${round2(x)}" cy="${round2(y)}" r="${round2(radius)}" fill="${color}" opacity="${op}" />`
+        );
+      }
+    }
+  } else if (params.distribution === 'halftone' || params.distribution === 'wave') {
     const aspect = width / Math.max(1, height);
     const cols = Math.max(5, Math.round(Math.sqrt(targetCount * aspect)));
     const rows = Math.max(5, Math.round(targetCount / cols));

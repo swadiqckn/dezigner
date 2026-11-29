@@ -7,6 +7,7 @@ import {
 
 export const DEFAULT_ENGINE_PARAMETERS: EngineParameterMap = {
   wave: {
+    waveStyle: 'filled',
     amplitude: 110,
     frequency: 0.008,
     phase: 0.5,
@@ -75,6 +76,26 @@ export const DEFAULT_ENGINE_PARAMETERS: EngineParameterMap = {
     polygonFill: true,
     transparency: 0.78,
   },
+  aurora: {
+    styleMode: 'mesh-gradient',
+    blobCount: 5,
+    blurAmount: 95,
+    grainIntensity: 0.12,
+    fluteCount: 24,
+    starCount: 40,
+    angle: 135,
+    intensity: 0.85,
+  },
+  grunge: {
+    styleMode: 'distressed',
+    noiseScale: 0.025,
+    octaves: 4,
+    contrast: 2.6,
+    scratchCount: 45,
+    speckleCount: 120,
+    opacity: 0.75,
+    invert: false,
+  },
 };
 
 export const ENGINE_META: Record<
@@ -117,10 +138,33 @@ export const ENGINE_META: Record<
     shortName: 'Mesh',
     description: 'Low-poly Delaunay triangulation & node networks',
   },
+  aurora: {
+    id: 'aurora',
+    name: 'Aurora & Gradients',
+    shortName: 'Aurora',
+    description: 'Smooth mesh gradients, fluted glass & starry twilight',
+  },
+  grunge: {
+    id: 'grunge',
+    name: 'Grunge & Texture',
+    shortName: 'Grunge',
+    description: 'Procedural distressed paper, scratches & halftone grit',
+  },
 };
 
 export const ENGINE_CONTROL_SPECS: Record<EngineId, ParameterControlSpec[]> = {
   wave: [
+    {
+      key: 'waveStyle',
+      label: 'Wave Style',
+      type: 'select',
+      options: [
+        { value: 'filled', label: 'Layered Waves' },
+        { value: 'ribbons', label: 'Silk Ribbons' },
+        { value: 'wireframe', label: 'Wireframe Lines' },
+        { value: 'glow', label: 'Luminous Light Streaks' },
+      ],
+    },
     {
       key: 'direction',
       label: 'Wave Direction',
@@ -163,6 +207,7 @@ export const ENGINE_CONTROL_SPECS: Record<EngineId, ParameterControlSpec[]> = {
       type: 'select',
       options: [
         { value: 'grid', label: 'Structured Grid' },
+        { value: 'bauhaus', label: 'Bauhaus Tiles' },
         { value: 'scattered', label: 'Scattered' },
         { value: 'clustered', label: 'Clustered' },
       ],
@@ -218,6 +263,7 @@ export const ENGINE_CONTROL_SPECS: Record<EngineId, ParameterControlSpec[]> = {
       options: [
         { value: 'halftone', label: 'Halftone Grid' },
         { value: 'wave', label: 'Dotted Waves' },
+        { value: 'polka', label: 'Polka Dots' },
         { value: 'flow', label: 'Particle Flow' },
         { value: 'radial', label: 'Radial Field' },
         { value: 'random', label: 'Stochastic Scatter' },
@@ -241,6 +287,46 @@ export const ENGINE_CONTROL_SPECS: Record<EngineId, ParameterControlSpec[]> = {
     { key: 'randomness', label: 'Randomness', type: 'range', min: 0, max: 1, step: 0.05 },
     { key: 'polygonFill', label: 'Low-Poly Polygon Fill', type: 'boolean' },
     { key: 'transparency', label: 'Transparency', type: 'range', min: 0.1, max: 1, step: 0.05 },
+  ],
+  aurora: [
+    {
+      key: 'styleMode',
+      label: 'Gradient Style',
+      type: 'select',
+      options: [
+        { value: 'mesh-gradient', label: 'Mesh Gradient' },
+        { value: 'aurora-wave', label: 'Aurora Flow' },
+        { value: 'fluted-glass', label: 'Fluted Glass' },
+        { value: 'starry-twilight', label: 'Starry Twilight' },
+      ],
+    },
+    { key: 'blobCount', label: 'Colour Orbs', type: 'range', min: 3, max: 10, step: 1 },
+    { key: 'blurAmount', label: 'Softness / Blur', type: 'range', min: 20, max: 160, step: 5 },
+    { key: 'grainIntensity', label: 'Film Grain', type: 'range', min: 0, max: 0.45, step: 0.02 },
+    { key: 'fluteCount', label: 'Flute Rib Count', type: 'range', min: 8, max: 48, step: 2 },
+    { key: 'starCount', label: 'Sparkle / Stars', type: 'range', min: 0, max: 150, step: 5 },
+    { key: 'angle', label: 'Gradient Angle', type: 'range', min: 0, max: 360, step: 5 },
+    { key: 'intensity', label: 'Colour Intensity', type: 'range', min: 0.3, max: 1, step: 0.05 },
+  ],
+  grunge: [
+    {
+      key: 'styleMode',
+      label: 'Texture Style',
+      type: 'select',
+      options: [
+        { value: 'distressed', label: 'Distressed Grunge' },
+        { value: 'paper-grain', label: 'Paper & Film Grain' },
+        { value: 'halftone-grit', label: 'Halftone Grit' },
+        { value: 'scratches', label: 'Scratches & Splatter' },
+      ],
+    },
+    { key: 'noiseScale', label: 'Grain Scale', type: 'range', min: 0.005, max: 0.08, step: 0.003 },
+    { key: 'octaves', label: 'Detail Octaves', type: 'range', min: 1, max: 6, step: 1 },
+    { key: 'contrast', label: 'Grit Contrast', type: 'range', min: 1, max: 5, step: 0.2 },
+    { key: 'scratchCount', label: 'Scratch Lines', type: 'range', min: 0, max: 120, step: 5 },
+    { key: 'speckleCount', label: 'Speckles', type: 'range', min: 20, max: 250, step: 10 },
+    { key: 'opacity', label: 'Texture Opacity', type: 'range', min: 0.15, max: 1, step: 0.05 },
+    { key: 'invert', label: 'Invert Texture', type: 'boolean' },
   ],
 };
 
@@ -361,6 +447,45 @@ export function mapBeginnerToEngineParameters<T extends EngineId>(
         polygonFill: s < 0.65,
         nodeSize: Number((c * 7).toFixed(1)),
         transparency: Number((0.4 + depth * 0.55).toFixed(2)),
+      } as EngineParameterMap[T];
+    }
+    case 'aurora': {
+      const styles: Array<'mesh-gradient' | 'aurora-wave' | 'fluted-glass' | 'starry-twilight'> = [
+        'mesh-gradient',
+        'aurora-wave',
+        'fluted-glass',
+        'starry-twilight',
+      ];
+      const idx = Math.min(3, Math.floor(s * 3.99));
+      return {
+        ...base,
+        styleMode: styles[idx],
+        blobCount: Math.round(3 + d * 6),
+        blurAmount: Math.round(45 + smooth * 105),
+        grainIntensity: Number(((1 - smooth) * 0.25 + v * 0.1).toFixed(2)),
+        fluteCount: Math.round(12 + d * 30),
+        starCount: Math.round(c * 110),
+        angle: Math.round(v * 360),
+        intensity: Number((0.5 + depth * 0.5).toFixed(2)),
+      } as EngineParameterMap[T];
+    }
+    case 'grunge': {
+      const styles: Array<'distressed' | 'paper-grain' | 'halftone-grit' | 'scratches'> = [
+        'distressed',
+        'paper-grain',
+        'halftone-grit',
+        'scratches',
+      ];
+      const idx = Math.min(3, Math.floor(s * 3.99));
+      return {
+        ...base,
+        styleMode: styles[idx],
+        noiseScale: Number((0.01 + (1 - smooth) * 0.05).toFixed(3)),
+        octaves: Math.round(2 + c * 4),
+        contrast: Number((1.5 + depth * 3.2).toFixed(1)),
+        scratchCount: Math.round(c * 95),
+        speckleCount: Math.round(40 + d * 180),
+        opacity: Number((0.35 + depth * 0.6).toFixed(2)),
       } as EngineParameterMap[T];
     }
   }

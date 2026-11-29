@@ -4,7 +4,9 @@ export type EngineId =
   | 'radial'
   | 'organic'
   | 'particle'
-  | 'mesh';
+  | 'mesh'
+  | 'aurora'
+  | 'grunge';
 
 export type ControlMode = 'beginner' | 'advanced';
 
@@ -60,6 +62,7 @@ export interface BeginnerParams {
 }
 
 export interface WaveParameters {
+  waveStyle: 'filled' | 'ribbons' | 'wireframe' | 'glow';
   amplitude: number; // 10 - 280
   frequency: number; // 0.002 - 0.03
   phase: number; // 0 - 6.28
@@ -93,7 +96,7 @@ export interface GeometricParameters {
   randomScaling: number; // 0 - 1
   positionVariation: number; // 0 - 1
   transparency: number; // 0.1 - 1
-  layoutMode: 'grid' | 'scattered' | 'clustered';
+  layoutMode: 'grid' | 'scattered' | 'clustered' | 'bauhaus';
 }
 
 export interface RadialParameters {
@@ -125,7 +128,7 @@ export interface ParticleParameters {
   particleCount: number; // 20 - 400
   dotSize: number; // 2 - 40
   density: number; // 0.2 - 1
-  distribution: 'halftone' | 'flow' | 'wave' | 'random' | 'radial';
+  distribution: 'halftone' | 'flow' | 'wave' | 'random' | 'radial' | 'polka';
   patternDirection: number; // 0 - 360
   opacity: number; // 0.1 - 1
   sizeVariation: number; // 0 - 1
@@ -144,13 +147,37 @@ export interface MeshParameters {
   transparency: number; // 0.1 - 1
 }
 
+export interface AuroraParameters {
+  styleMode: 'mesh-gradient' | 'aurora-wave' | 'fluted-glass' | 'starry-twilight';
+  blobCount: number; // 3 - 10
+  blurAmount: number; // 20 - 160
+  grainIntensity: number; // 0 - 0.45
+  fluteCount: number; // 8 - 48
+  starCount: number; // 0 - 150
+  angle: number; // 0 - 360
+  intensity: number; // 0.3 - 1
+}
+
+export interface GrungeParameters {
+  styleMode: 'distressed' | 'paper-grain' | 'halftone-grit' | 'scratches';
+  noiseScale: number; // 0.005 - 0.08
+  octaves: number; // 1 - 6
+  contrast: number; // 1 - 5
+  scratchCount: number; // 0 - 120
+  speckleCount: number; // 20 - 250
+  opacity: number; // 0.15 - 1
+  invert: boolean;
+}
+
 export type AnyEngineParameters =
   | WaveParameters
   | GeometricParameters
   | RadialParameters
   | OrganicParameters
   | ParticleParameters
-  | MeshParameters;
+  | MeshParameters
+  | AuroraParameters
+  | GrungeParameters;
 
 export interface EngineParameterMap {
   wave: WaveParameters;
@@ -159,6 +186,8 @@ export interface EngineParameterMap {
   organic: OrganicParameters;
   particle: ParticleParameters;
   mesh: MeshParameters;
+  aurora: AuroraParameters;
+  grunge: GrungeParameters;
 }
 
 export interface ParameterLocks {

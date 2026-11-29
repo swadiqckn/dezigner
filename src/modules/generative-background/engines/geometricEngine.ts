@@ -87,7 +87,89 @@ export function generateGeometricSvg(
     return paint.fill;
   });
 
-  if (params.layoutMode === 'grid') {
+  if (params.layoutMode === 'bauhaus') {
+    const cols = clamp(Math.round(params.gridDensity), 2, 12);
+    const rows = Math.max(2, Math.round(cols * (height / width)));
+    const tileW = width / cols;
+    const tileH = height / rows;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = c * tileW;
+        const y = r * tileH;
+        const nx = (c + 0.5) / cols;
+        const ny = (r + 0.5) / rows;
+        const compWeight = evaluateCompositionWeight(nx, ny, composition);
+        if (compWeight < 0.16 && rng.next() > compWeight * 1.4) continue;
+
+        const op = round2(clamp(params.transparency * colorConfig.opacity * (0.65 + 0.35 * compWeight), 0.15, 1));
+        const bgFill = paintSlots[(r * cols + c) % paintSlots.length];
+        const fgFill = paintSlots[(r * cols + c + 2) % paintSlots.length];
+        const kind = rng.int(0, 5);
+        const rx = round2(x);
+        const ry = round2(y);
+        const rw = round2(tileW);
+        const rh = round2(tileH);
+
+        if (kind === 0) {
+          // Quarter-circle arc tile
+          const corner = rng.int(0, 3);
+          const cx = corner === 1 || corner === 2 ? rx + rw : rx;
+          const cy = corner === 2 || corner === 3 ? ry + rh : ry;
+          const rad = round2(Math.min(tileW, tileH));
+          const sx = corner === 1 || corner === 2 ? cx - rad : cx + rad;
+          const sy = cy;
+          const ex = cx;
+          const ey = corner === 2 || corner === 3 ? cy - rad : cy + rad;
+          const sweep = corner === 0 || corner === 2 ? 1 : 0;
+          elements.push(
+            `    <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${bgFill}" opacity="${round2(op * 0.45)}" />`,
+            `    <path d="M ${round2(cx)} ${round2(cy)} L ${round2(sx)} ${round2(sy)} A ${rad} ${rad} 0 0 ${sweep} ${round2(ex)} ${round2(ey)} Z" fill="${fgFill}" opacity="${op}" />`
+          );
+        } else if (kind === 1) {
+          // Diagonal split triangle
+          const flip = rng.next() > 0.5;
+          const pts = flip
+            ? `${rx},${ry} ${rx + rw},${ry} ${rx},${ry + rh}`
+            : `${rx + rw},${ry} ${rx + rw},${ry + rh} ${rx},${ry + rh}`;
+          elements.push(
+            `    <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${bgFill}" opacity="${round2(op * 0.35)}" />`,
+            `    <polygon points="${pts}" fill="${fgFill}" opacity="${op}" />`
+          );
+        } else if (kind === 2) {
+          // Centered circle inside square
+          const rad = round2(Math.min(tileW, tileH) * 0.38);
+          elements.push(
+            `    <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${bgFill}" opacity="${round2(op * 0.4)}" />`,
+            `    <circle cx="${round2(x + tileW / 2)}" cy="${round2(y + tileH / 2)}" r="${rad}" fill="${fgFill}" opacity="${op}" />`
+          );
+        } else if (kind === 3) {
+          // Concentric double circle
+          const r1 = round2(Math.min(tileW, tileH) * 0.44);
+          const r2 = round2(r1 * 0.48);
+          elements.push(
+            `    <circle cx="${round2(x + tileW / 2)}" cy="${round2(y + tileH / 2)}" r="${r1}" fill="${bgFill}" opacity="${op}" />`,
+            `    <circle cx="${round2(x + tileW / 2)}" cy="${round2(y + tileH / 2)}" r="${r2}" fill="${fgFill}" opacity="${op}" />`
+          );
+        } else if (kind === 4) {
+          // Striped bars
+          const bars = 4;
+          const barH = tileH / (bars * 2);
+          for (let b = 0; b < bars; b++) {
+            elements.push(
+              `    <rect x="${rx}" y="${round2(y + b * barH * 2)}" width="${rw}" height="${round2(barH)}" fill="${fgFill}" opacity="${op}" />`
+            );
+          }
+        } else {
+          // Semicircle
+          const rad = round2(Math.min(tileW, tileH) * 0.5);
+          elements.push(
+            `    <path d="M ${rx} ${round2(y + tileH)} A ${rad} ${rad} 0 0 1 ${round2(x + tileW)} ${round2(y + tileH)} Z" fill="${fgFill}" opacity="${op}" />`
+          );
+        }
+      }
+    }
+  } else if (params.layoutMode === 'grid') {
     const cols = clamp(Math.round(params.gridDensity), 2, 14);
     const rows = Math.max(2, Math.round(cols * (height / width)));
     const cellW = (width / cols) * params.spacing;

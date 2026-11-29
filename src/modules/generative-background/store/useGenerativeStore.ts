@@ -23,6 +23,13 @@ export interface CreatedBackgroundItem {
   dataUrl: string;
   backgroundColor: string;
   createdAt: number;
+  configSnapshot?: {
+    controlMode: ControlMode;
+    beginner: BeginnerParams;
+    color: ColorConfig;
+    composition: CompositionConfig;
+    engineParams: EngineParameterMap[EngineId];
+  };
 }
 
 const STORAGE_KEY = 'dezigner-created-backgrounds';
@@ -57,6 +64,7 @@ export interface GenerativeStoreState extends GeneratorConfig {
   // Actions
   saveCreatedBackground: (item: Omit<CreatedBackgroundItem, 'id' | 'createdAt'>) => CreatedBackgroundItem;
   removeCreatedBackground: (id: string) => void;
+  loadCreatedBackgroundForEdit: (item: CreatedBackgroundItem) => void;
   syncDimensions: (width: number, height: number) => void;
   setUseDocumentDimensions: (useDoc: boolean, docWidth: number, docHeight: number) => void;
   setEngine: (engine: EngineId) => void;
@@ -153,6 +161,36 @@ export const useGenerativeStore = create<GenerativeStoreState>((set, get) => ({
     persistSavedBackgrounds(next);
     set({ createdBackgrounds: next });
   },
+
+  loadCreatedBackgroundForEdit: (item) =>
+    set((state) => {
+      if (item.configSnapshot) {
+        return {
+          engine: item.engine,
+          seed: item.seed,
+          activeRecipeId: null,
+          variationSeeds: makeVariationSeeds(item.seed),
+          controlMode: item.configSnapshot.controlMode,
+          beginner: { ...item.configSnapshot.beginner },
+          color: { ...item.configSnapshot.color },
+          composition: { ...item.configSnapshot.composition },
+          parameters: {
+            ...state.parameters,
+            [item.engine]: { ...item.configSnapshot.engineParams },
+          },
+        };
+      }
+      return {
+        engine: item.engine,
+        seed: item.seed,
+        activeRecipeId: null,
+        variationSeeds: makeVariationSeeds(item.seed),
+        color: {
+          ...state.color,
+          backgroundColor: item.backgroundColor,
+        },
+      };
+    }),
 
   syncDimensions: (width, height) => {
     if (get().useDocumentDimensions) {

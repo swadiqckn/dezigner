@@ -68,7 +68,7 @@ export default function VariationGallery() {
         </button>
       </div>
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-4 gap-2 items-center">
         {variations.map((v) => {
           const isSelected = v.seed === activeSeed;
           return (
@@ -76,7 +76,8 @@ export default function VariationGallery() {
               key={v.seed}
               type="button"
               onClick={() => selectVariationSeed(v.seed)}
-              className={`group relative rounded-xl overflow-hidden border-2 transition-all bg-slate-100 aspect-[4/5] ${
+              style={{ aspectRatio: `${state.width} / ${state.height}`, maxHeight: '140px' }}
+              className={`group relative rounded-xl overflow-hidden border-2 transition-all bg-slate-100 w-full mx-auto ${
                 isSelected
                   ? 'border-purple-600 ring-2 ring-purple-300'
                   : 'border-slate-200 hover:border-purple-400'

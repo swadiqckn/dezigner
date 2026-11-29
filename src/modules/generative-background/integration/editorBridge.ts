@@ -27,12 +27,20 @@ export function applyGeneratedBackgroundToEditor(
   const label = `${engineName} (#${seed})`;
 
   // Always record in Created Backgrounds library so it is available as a fill for elements & fonts
-  useGenerativeStore.getState().saveCreatedBackground({
+  const genState = useGenerativeStore.getState();
+  genState.saveCreatedBackground({
     name: label,
     engine,
     seed,
     dataUrl,
     backgroundColor,
+    configSnapshot: {
+      controlMode: genState.controlMode,
+      beginner: { ...genState.beginner },
+      color: { ...genState.color },
+      composition: { ...genState.composition },
+      engineParams: { ...genState.parameters[engine] },
+    },
   });
 
   if (mode === 'fill') {
