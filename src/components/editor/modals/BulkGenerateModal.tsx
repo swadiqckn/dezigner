@@ -251,7 +251,7 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 md:hidden bg-slate-900/50 flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">

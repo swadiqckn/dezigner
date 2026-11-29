@@ -269,7 +269,7 @@ export default function PosterEditor() {
 
         {/* Right Properties Panel (Desktop only) */}
         <div className="hidden md:flex h-full">
-          <PropertiesPanel />
+          <PropertiesPanel stage={stageInstance} />
         </div>
       </div>
 
