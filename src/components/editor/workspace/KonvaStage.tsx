@@ -248,25 +248,78 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
 
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
+      const store = useEditorStore.getState();
 
       if ((e.key === 'Delete' || e.key === 'Backspace') && !cmdOrCtrl) {
         e.preventDefault();
         deleteSelectedLayers();
+      } else if (e.key === 'Escape') {
+        clearSelection();
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'c') {
         e.preventDefault();
         copySelected();
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 'x') {
+        e.preventDefault();
+        copySelected();
+        deleteSelectedLayers();
       } else if (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'v') {
         e.preventDefault();
         pasteStyle();
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'v') {
         e.preventDefault();
         paste();
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        store.duplicateSelected();
+      } else if (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        selectedLayerIds.forEach((id) => {
+          const l = layers.find((layer) => layer.id === id);
+          if (l && l.type === 'group') store.ungroupLayer(id);
+        });
+      } else if (cmdOrCtrl && !e.shiftKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        if (selectedLayerIds.length >= 2) store.groupSelectedLayers();
+      } else if (cmdOrCtrl && e.code === 'BracketRight') {
+        e.preventDefault();
+        selectedLayerIds.forEach((id) =>
+          store.reorderLayer(id, e.shiftKey ? 'front' : 'forward')
+        );
+      } else if (cmdOrCtrl && e.code === 'BracketLeft') {
+        e.preventDefault();
+        selectedLayerIds.forEach((id) =>
+          store.reorderLayer(id, e.shiftKey ? 'back' : 'backward')
+        );
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        selectedLayerIds.forEach((id) => store.toggleLock(id));
+      } else if (cmdOrCtrl && e.code === 'Semicolon') {
+        e.preventDefault();
+        store.setShowGuides(!store.showGuides);
+      } else if (cmdOrCtrl && e.code === 'Quote') {
+        e.preventDefault();
+        store.setShowGrid(!store.showGrid);
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        store.setShowRulers(!store.showRulers);
+      } else if (cmdOrCtrl && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        store.setZoom(Math.min(4, Number((store.zoom + 0.1).toFixed(2))));
+      } else if (cmdOrCtrl && e.key === '-') {
+        e.preventDefault();
+        store.setZoom(Math.max(0.1, Number((store.zoom - 0.1).toFixed(2))));
+      } else if (cmdOrCtrl && e.key === '1') {
+        e.preventDefault();
+        store.setZoom(1);
       } else if (cmdOrCtrl && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undo();
       } else if ((cmdOrCtrl && e.key.toLowerCase() === 'y') || (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'z')) {
         e.preventDefault();
         redo();
+      } else if (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        clearSelection();
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         selectAll();
