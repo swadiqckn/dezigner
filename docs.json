@@ -26,7 +26,8 @@
               "docs/ai-json-spec/overview",
               "docs/ai-json-spec/project-file",
               "docs/ai-json-spec/component-file",
-              "docs/ai-json-spec/layer-types"
+              "docs/ai-json-spec/layer-types",
+              "docs/ai-json-spec/sample-structures"
             ]
           },
           {

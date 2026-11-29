@@ -1,0 +1,105 @@
+---
+title: "Sample Design File Structures"
+description: "Reference blueprints for Poster, ID Card, Banner, Certificate, Business Card, and Notice .dezign files."
+---
+
+Dezigner includes 6 built-in sample `.dezign` (`ProjectWorkFile`) structures (accessible from **New Project → Sample Design Files**). AI assistants and ERP integrations can use these exact layer structures as blueprints when generating new designs.
+
+## Summary Table
+
+| Category | Dimensions (`W × H`) | Preset Name | Template Variables (`templateId`) |
+| --- | --- | --- | --- |
+| **Poster** | `1080 × 1350` | `Instagram Portrait` | `event_title`, `event_date` |
+| **ID Card** | `1011 × 638` | `ID Card Landscape (CR80)` | `student_name`, `department`, `id_details` |
+| **Banner** | `1920 × 600` | `Custom` | `banner_title` |
+| **Certificate** | `3508 × 2480` | `A4 Landscape` | `recipient_name`, `citation` |
+| **Business Card** | `1050 × 600` | `Custom` | `person_name`, `job_title`, `phone`, `email` |
+| **Notice** | `1240 × 1754` | `A4 Portrait` | `notice_subject`, `notice_body` |
+
+---
+
+## 1. Poster (`1080 × 1350`)
+
+- **Background**: Solid `#0F172A`
+- **Layer Stack (bottom → top)**:
+  1. `path` (`0, 0`, `1080 × 360`): Top accent wave (`#7C3AED`)
+  2. `icon` (`485, 95`, `110 × 110`): FontAwesome `fa-solid fa-microchip` (`#FFFFFF`)
+  3. `text` (`90, 410`, `w: 900`, `26px`, `Montserrat`): Uppercase kicker (`#A78BFA`)
+  4. `text` (`90, 470`, `w: 900`, `104px`, `Bebas Neue`): Main headline (`templateId: "event_title"`)
+  5. `text` (`140, 620`, `w: 800`, `30px`, `Inter`): Subtitle/description (`#CBD5E1`)
+  6. `rect` (`290, 820`, `500 × 76`, `cornerRadius: 38`): Date pill (`#7C3AED`)
+  7. `text` (`290, 842`, `w: 500`, `24px`, `Inter`): Date text (`templateId: "event_date"`)
+
+---
+
+## 2. ID Card (`1011 × 638`)
+
+- **Background**: Solid `#FFFFFF`
+- **Layer Stack (bottom → top)**:
+  1. `rect` (`0, 0`, `1011 × 150`): Top header band (`#1E3A8A`)
+  2. `icon` (`44, 42`, `66 × 66`): `fa-solid fa-graduation-cap` (`#93C5FD`)
+  3. `text` (`130, 46`, `w: 700`, `34px`, `Montserrat`): Institution name (`#FFFFFF`)
+  4. `text` (`130, 92`, `w: 500`, `16px`, `Inter`): `"OFFICIAL STUDENT IDENTITY CARD"`
+  5. `rect` (`56, 196`, `240 × 290`, `cornerRadius: 20`, `stroke: #2563EB`): Photo frame
+  6. `icon` (`126, 286`, `100 × 100`): `fa-solid fa-user` avatar placeholder
+  7. `text` (`340, 220`, `w: 620`, `44px`, `Montserrat`): Person name (`templateId: "student_name"`)
+  8. `text` (`340, 282`, `w: 620`, `24px`, `Inter`): Department/grade (`templateId: "department"`)
+  9. `text` (`340, 350`, `w: 620`, `22px`, `Inter`): Multi-line ID metadata (`templateId: "id_details"`)
+  10. `rect` (`0, 590`, `1011 × 48`): Bottom accent strip (`#2563EB`)
+
+---
+
+## 3. Banner (`1920 × 600`)
+
+- **Background**: Solid `#064E3B`
+- **Layer Stack (bottom → top)**:
+  1. `path` (`1200, 0`, `720 × 600`): Right diagonal accent (`#10B981`)
+  2. `text` (`110, 120`, `w: 900`, `24px`, `Inter`): Kicker tag (`#6EE7B7`)
+  3. `text` (`110, 175`, `w: 1050`, `96px`, `Bebas Neue`): Headline (`templateId: "banner_title"`)
+  4. `text` (`110, 300`, `w: 980`, `28px`, `Inter`): Subtitle (`#D1FAE5`)
+  5. `rect` (`110, 410`, `300 × 68`, `cornerRadius: 34`): CTA pill (`#FFFFFF`)
+  6. `text` (`110, 428`, `w: 300`, `22px`, `Inter`): CTA label (`#064E3B`)
+  7. `icon` (`1500, 175`, `240 × 240`): `fa-solid fa-award` (`#FFFFFF`)
+
+---
+
+## 4. Certificate (`3508 × 2480`)
+
+- **Background**: Solid `#FFFDF7`
+- **Layer Stack (bottom → top)**:
+  1. `rect` (`120, 120`, `3268 × 2240`, `fill: transparent`, `stroke: #B45309`, `strokeWidth: 16`): Outer border
+  2. `rect` (`170, 170`, `3168 × 2140`, `fill: transparent`, `stroke: #D97706`, `strokeWidth: 4`): Inner border
+  3. `icon` (`1634, 280`, `240 × 240`): `fa-solid fa-ribbon` (`#D97706`)
+  4. `text` (`354, 590`, `w: 2800`, `150px`, `Playfair Display`): `"CERTIFICATE OF MERIT"`
+  5. `text` (`354, 820`, `w: 2800`, `42px`, `Montserrat`): `"THIS CERTIFICATE IS PROUDLY PRESENTED TO"`
+  6. `text` (`354, 1020`, `w: 2800`, `180px`, `Playfair Display` italic): Recipient name (`templateId: "recipient_name"`)
+  7. `text` (`554, 1320`, `w: 2400`, `52px`, `Inter`): Citation (`templateId: "citation"`)
+  8. `line` + `text` (`520, 1940` & `2288, 1940`): Left & right signature lines + labels (`PRINCIPAL`, `DIRECTOR`)
+
+---
+
+## 5. Business Card (`1050 × 600`)
+
+- **Background**: Solid `#1E1B4B`
+- **Layer Stack (bottom → top)**:
+  1. `rect` (`0, 0`, `24 × 600`): Left accent stripe (`#7C3AED`)
+  2. `text` (`84, 96`, `w: 800`, `48px`, `Montserrat`): Name (`templateId: "person_name"`)
+  3. `text` (`84, 162`, `w: 800`, `20px`, `Inter`): Role (`templateId: "job_title"`)
+  4. `icon` (`84, 310`, `28 × 28`, `fa-solid fa-phone`) + `text` (`132, 310`, `templateId: "phone"`)
+  5. `icon` (`84, 374`, `28 × 28`, `fa-solid fa-envelope`) + `text` (`132, 374`, `templateId: "email"`)
+  6. `icon` (`84, 438`, `28 × 28`, `fa-solid fa-globe`) + `text` (`132, 438`)
+
+---
+
+## 6. Notice / Circular (`1240 × 1754`)
+
+- **Background**: Solid `#FFFFFF`
+- **Layer Stack (bottom → top)**:
+  1. `rect` (`0, 0`, `1240 × 240`): Top banner (`#DC2626`)
+  2. `icon` (`90, 78`, `84 × 84`): `fa-solid fa-bullhorn` (`#FFFFFF`)
+  3. `text` (`210, 76`, `w: 940`, `56px`, `Montserrat`): `"IMPORTANT NOTICE"`
+  4. `text` (`210, 148`, `w: 940`, `22px`, `Inter`): Organization & circular number
+  5. `rect` (`90, 320`, `1060 × 120`, `cornerRadius: 16`, `fill: #FEF2F2`): Subject container
+  6. `text` (`124, 360`, `w: 990`, `32px`, `Inter`): Subject (`templateId: "notice_subject"`)
+  7. `text` (`90, 520`, `w: 1060`, `32px`, `Inter`, `lineHeight: 1.6`): Body (`templateId: "notice_body"`)
+  8. `text` (`90, 1460` & `650, 1460`): Date & Authorized Signatory
