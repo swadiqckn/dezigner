@@ -1,0 +1,138 @@
+---
+title: "Project File (.dezign)"
+description: "Complete JSON schema and examples for .dezign (ProjectWorkFile) templates."
+---
+
+A `.dezign` file represents a complete poster, certificate, ID card, or social media graphic (`ProjectWorkFile`).
+
+## Schema (`ProjectWorkFile`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | `number` | Yes | Schema version. Use `1`. |
+| `title` | `string` | Yes | Project name shown in the editor header and used as default export filename. |
+| `width` | `number` | Yes | Canvas width in pixels (e.g. `1080`, `3508`, `1011`). |
+| `height` | `number` | Yes | Canvas height in pixels (e.g. `1350`, `2480`, `638`). |
+| `presetName` | `string` | Yes | Human-readable preset label (e.g. `"Instagram Portrait"`, `"ID Card Landscape"`). |
+| `background` | `CanvasBackground` | Yes | Canvas background object (see below). |
+| `layers` | `CanvasLayer[]` | Yes | Ordered bottom-to-top array of layers (index `0` is bottom-most, last item is top-most). |
+| `customFonts` | `CustomFontItem[]` | No | Optional embedded custom font faces (`{ name, family, dataUrl, format }`). |
+| `savedAt` | `string` | Yes | ISO-8601 timestamp string. |
+
+### `CanvasBackground`
+
+```json
+// Solid background
+{ "type": "solid", "color": "#FFFFFF" }
+
+// Linear gradient background
+{
+  "type": "gradient",
+  "color": "#7C3AED",
+  "gradient": {
+    "type": "linear",
+    "angle": 135,
+    "stops": [
+      { "offset": 0, "color": "#7C3AED" },
+      { "offset": 1, "color": "#1E1B4B" }
+    ]
+  }
+}
+
+// Image background
+{ "type": "image", "color": "#FFFFFF", "imageSrc": "https://example.com/bg.jpg" }
+```
+
+## Complete `.dezign` Example (Event Poster)
+
+```json
+{
+  "version": 1,
+  "title": "Annual Tech Summit 2026",
+  "width": 1080,
+  "height": 1350,
+  "presetName": "Instagram Portrait",
+  "background": {
+    "type": "solid",
+    "color": "#0F172A"
+  },
+  "layers": [
+    {
+      "id": "bg-wave",
+      "name": "Top Accent Wave",
+      "type": "path",
+      "anchor": "top-left",
+      "x": 0,
+      "y": 0,
+      "width": 1080,
+      "height": 320,
+      "viewBox": [0, 0, 1080, 320],
+      "data": "M 0 0 L 1080 0 L 1080 220 Q 540 340 0 200 Z",
+      "fill": "#7C3AED",
+      "opacity": 0.9
+    },
+    {
+      "id": "badge-icon",
+      "name": "Sparkles Icon",
+      "type": "icon",
+      "anchor": "top-left",
+      "iconName": "fa-solid fa-microchip",
+      "x": 490,
+      "y": 90,
+      "width": 100,
+      "height": 100,
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF"
+    },
+    {
+      "id": "title-text",
+      "name": "Event Title",
+      "type": "text",
+      "anchor": "top-left",
+      "text": "TECH SUMMIT 2026",
+      "x": 90,
+      "y": 420,
+      "width": 900,
+      "autoWidth": false,
+      "fontSize": 84,
+      "fontFamily": "'Bebas Neue', sans-serif",
+      "fontWeight": "bold",
+      "textAlign": "center",
+      "color": "#FFFFFF",
+      "isTemplate": true,
+      "templateId": "event_title"
+    },
+    {
+      "id": "cta-pill",
+      "name": "Date Pill",
+      "type": "rect",
+      "anchor": "top-left",
+      "x": 340,
+      "y": 560,
+      "width": 400,
+      "height": 64,
+      "cornerRadius": 32,
+      "fill": "#A855F7"
+    },
+    {
+      "id": "date-text",
+      "name": "Event Date",
+      "type": "text",
+      "anchor": "top-left",
+      "text": "NOVEMBER 29 • MAIN HALL",
+      "x": 340,
+      "y": 578,
+      "width": 400,
+      "autoWidth": false,
+      "fontSize": 22,
+      "fontFamily": "'Inter', sans-serif",
+      "fontWeight": "700",
+      "textAlign": "center",
+      "color": "#FFFFFF",
+      "isTemplate": true,
+      "templateId": "event_date"
+    }
+  ],
+  "savedAt": "2026-11-29T00:00:00.000Z"
+}
+```

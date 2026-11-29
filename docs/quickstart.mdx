@@ -1,0 +1,41 @@
+---
+title: "Quickstart & Editor Guide"
+description: "Learn the Dezigner workspace, keyboard shortcuts, PWA installation, and export options."
+---
+
+## Workspace Layout
+
+- **Top Header**: Project title (click to rename), Undo/Redo, Canvas Dimension presets (`Instagram Portrait`, `A4`, `ID Card CR80`, custom `px`), **New**, **Open (`.dezign`)**, **Save** (browser cache + 1-minute auto-save), **Preview**, and **Export**.
+- **Left Tool Rail**:
+  - **Text**: Headings, subheadings, body blocks, and curated font pairings.
+  - **Elements**: Geometric shapes (`rect`, `circle`, `star`, `triangle`, `diamond`, `pentagon`, `hexagon`, `octagon`, `arrow`, `heart`, `cross`) and **FontAwesome** icons (`Solid`, `Regular`, `Brands`).
+  - **Uploads**: Upload local images onto the canvas.
+  - **Background**: Solid colors, gradients, or background images.
+  - **Layers**: Drag-and-drop layer reordering, collapsible group accordions, multi-select (`Shift+Click` on desktop, `Multi-Select` toggle or long-press on mobile), lock, duplicate, visibility, rename, `.dzc` export, and delete.
+  - **Bottom Utilities**: **Theme Mode** (`System` default / `Light` / `Dark`), **Keyboard Shortcuts**, and **ERP Integration**.
+- **Right Tool Rail**:
+  - **Transform & Layout**: Scale & Size (`W`, `H`, `SX%`, `SY%` with aspect lock), Circular Rotate dial + Anchor Point selector (highlighted in blue on the bounding box), Corner Radius (4-corner locked or independent), Move & Align (`Align to Selection` / `Align to Canvas`), and Layer z-order.
+  - **Paint & Appearance**: Opacity, Blend Mode (`multiply`, `screen`, `overlay`, etc.), Fill Color (with swatches, HEX, Eyedropper, and SV picker), Border toggle, and Drop Shadow toggle.
+  - **Text** *(text layers)*: Content + Case toggle, Per-word styling chips (`wordStyles`), searchable Google Fonts dropdown (with Preview Mode toggle, expand-to-top toggle, and custom `.ttf/.otf/.woff` upload), Size & Weight, Style & Alignment, and Letter/Line spacing.
+  - **Template** *(text & image layers)*: Mark a layer as a template variable (`isTemplate`, `templateId`) for bulk CSV or ERP injection.
+  - **Bottom**: **Bulk Editor & Template Variables** (`{ }`).
+
+## Keyboard Shortcuts
+
+| Action | Windows / Linux | macOS |
+| --- | --- | --- |
+| Copy selected layer(s) | `Ctrl + C` | `Cmd + C` |
+| Paste layer(s) | `Ctrl + V` | `Cmd + V` |
+| **Paste Style only** | `Ctrl + Shift + V` | `Cmd + Shift + V` |
+| Undo | `Ctrl + Z` | `Cmd + Z` |
+| Redo | `Ctrl + Y` / `Ctrl + Shift + Z` | `Cmd + Shift + Z` |
+| Select All | `Ctrl + A` | `Cmd + A` |
+| Nudge 1px | `Arrow Keys` | `Arrow Keys` |
+| Nudge 10px | `Shift + Arrow Keys` | `Shift + Arrow Keys` |
+| Delete selected | `Delete` / `Backspace` | `Delete` / `Backspace` |
+
+## Installable PWA & File Associations
+
+1. Open [dezigner.vercel.app](https://dezigner.vercel.app) in Chrome or Edge and click **Install** in the address bar.
+2. The installed app uses `minimal-ui` (showing Back & Refresh controls) and registers as a desktop file handler for **`.dezign`** and **`.dzc`** files.
+3. Double-clicking any `.dezign` or `.dzc` file on your desktop opens it directly in Dezigner.

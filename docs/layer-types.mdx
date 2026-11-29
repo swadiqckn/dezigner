@@ -1,0 +1,149 @@
+---
+title: "Layer Types Reference"
+description: "All supported CanvasLayer types and their exact JSON properties."
+---
+
+# Layer Types Reference
+
+Every item in `layers[]` extends `BaseLayer`.
+
+## Common `BaseLayer` Properties
+
+| Property | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `string` | required | Unique layer ID. |
+| `name` | `string` | required | Display name in Layers panel. |
+| `type` | `LayerType` | required | `"text"` \| `"image"` \| `"rect"` \| `"circle"` \| `"line"` \| `"star"` \| `"polygon"` \| `"icon"` \| `"path"` \| `"badge"` \| `"group"`. |
+| `x` | `number` | required | X coordinate in canvas pixels. |
+| `y` | `number` | required | Y coordinate in canvas pixels. |
+| `width` | `number` | required | Base width in pixels. |
+| `height` | `number` | optional | Base height in pixels. |
+| `rotation` | `number` | `0` | Rotation in degrees. |
+| `scaleX` | `number` | `1` | Horizontal scale multiplier. |
+| `scaleY` | `number` | `1` | Vertical scale multiplier. |
+| `anchor` | `AnchorPoint` | `"center"` | `"top-left"`, `"top-center"`, `"top-right"`, `"middle-left"`, `"center"`, `"middle-right"`, `"bottom-left"`, `"bottom-center"`, `"bottom-right"`. |
+| `opacity` | `number` | `1` | Opacity `0` to `1`. |
+| `blendMode` | `GlobalCompositeOperation` | `"source-over"` | Canvas blend mode (`"multiply"`, `"screen"`, `"overlay"`, etc.). |
+| `visible` | `boolean` | `true` | Toggle visibility. |
+| `locked` | `boolean` | `false` | Prevent dragging/resizing in UI. |
+| `deletable` | `boolean` | `true` | Set `false` to protect ERP-injected layers from deletion. |
+| `editable` | `boolean` | `true` | Set `false` to prevent user editing. |
+| `selectable` | `boolean` | `true` | Set `false` to make unselectable. |
+| `isTemplate` | `boolean` | `false` | Marks layer as a dynamic template variable. |
+| `templateId` | `string` | optional | Variable key (e.g. `"student_name"`). |
+| `templateType` | `"text" \| "image" \| "icon"` | optional | Variable data type. |
+
+---
+
+## Text Layer (`type: "text"`)
+
+| Property | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `text` | `string` | required | Text content (supports `\n` newlines). |
+| `fontSize` | `number` | required | Font size in px. |
+| `fontFamily` | `string` | required | Google Font or system font name (e.g. `"Inter"`, `"Bebas Neue"`). |
+| `fontWeight` | `string` | `"normal"` | `"300"`, `"normal"`, `"500"`, `"600"`, `"bold"`, `"800"`, `"900"`. |
+| `fontStyle` | `"normal" \| "italic"` | `"normal"` | Italic toggle. |
+| `textDecoration` | `"none" \| "underline" \| "line-through"` | `"none"` | Text decoration. |
+| `textAlign` | `"left" \| "center" \| "right" \| "justify"` | `"left"` | Alignment. |
+| `letterSpacing` | `number` | `0` | Tracking in px. |
+| `lineHeight` | `number` | `1.2` | Line height multiplier. |
+| `color` | `string` | required | Text fill hex color (e.g. `"#1E293B"`). |
+| `stroke` | `string` | optional | Outline color. |
+| `strokeWidth` | `number` | `0` | Outline width in px. |
+| `autoWidth` | `boolean` | `true` | When `true`, width auto-fits letters; when `false`, wraps at `width`. |
+| `wordStyles` | `Record<number, TextWordStyle>` | optional | Per-word styling keyed by 0-based non-whitespace word index. |
+
+---
+
+## Image Layer (`type: "image"`)
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `src` | `string` | Image URL or base64 data URI. |
+| `fit` | `"cover" \| "contain" \| "fill"` | Image crop/fit mode (defaults to `"cover"`). |
+| `cornerRadius` | `number` | Uniform corner radius in px. |
+| `cornerRadii` | `[number, number, number, number]` | Independent `[topLeft, topRight, bottomRight, bottomLeft]` radii. |
+| `stroke` / `strokeWidth` | `string` / `number` | Border color and thickness. |
+
+---
+
+## Shape Layers (`rect`, `circle`, `line`, `star`, `polygon`)
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `fill` | `string` | Fill hex color or `"transparent"`. |
+| `stroke` / `strokeWidth` | `string` / `number` | Border color and width. |
+| `cornerRadius` / `cornerRadii` | `number` / `[tl, tr, br, bl]` | For `rect`. |
+| `sides` | `number` | For `polygon` (`3` = triangle, `5` = pentagon, `6` = hexagon, `8` = octagon). |
+| `shapeVariant` | `string` | `"triangle"`, `"pentagon"`, `"hexagon"`, `"octagon"`, `"diamond"`, `"arrow"`, `"heart"`, `"cross"`. |
+| `numPoints` / `innerRadius` / `outerRadius` | `number` | For `star`. |
+| `points` / `dash` | `number[]` | For `line` (`[x1, y1, x2, y2]`) and dashed borders. |
+
+---
+
+## FontAwesome Icon Layer (`type: "icon"`)
+
+```json
+{
+  "id": "icon-1",
+  "name": "Award Icon",
+  "type": "icon",
+  "anchor": "top-left",
+  "x": 100,
+  "y": 100,
+  "width": 64,
+  "height": 64,
+  "iconName": "fa-solid fa-award",
+  "fill": "#7C3AED",
+  "stroke": "#7C3AED",
+  "strokeWidth": 0
+}
+```
+
+---
+
+## SVG Path Layer (`type: "path"`)
+
+Use `type: "path"` for custom vector illustrations, waves, dividers, or logos.
+
+| Property | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `data` | `string` | required | SVG `<path d="...">` command string. |
+| `viewBox` | `[number, number, number, number]` | `[0, 0, 100, 100]` | `[minX, minY, width, height]` of the path's coordinate space. |
+| `fill` | `string` | required | Fill color or `"transparent"`. |
+| `stroke` / `strokeWidth` | `string` / `number` | optional | Stroke color and width. |
+| `dash` | `number[]` | optional | Dash pattern. |
+| `shadowColor` / `shadowBlur` / `shadowOffsetX` / `shadowOffsetY` / `shadowOpacity` | `string` / `number` | optional | Drop shadow properties. |
+
+```json
+{
+  "id": "wave-1",
+  "name": "Header Wave",
+  "type": "path",
+  "anchor": "top-left",
+  "x": 0,
+  "y": 0,
+  "width": 1080,
+  "height": 260,
+  "viewBox": [0, 0, 1080, 260],
+  "data": "M 0 0 L 1080 0 L 1080 180 Q 540 280 0 180 Z",
+  "fill": "#7C3AED"
+}
+```
+
+---
+
+## Group Layer (`type: "group"`)
+
+Groups behave like **Smart Objects**: scaling, rotating, opacity, and blend mode on the group affect all children inside it.
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `layerIds` | `string[]` | Ordered IDs of child layers belonging to this group. |
+| `originX` | `number` | World X of the group's top-left corner at creation (`minX` of children). |
+| `originY` | `number` | World Y of the group's top-left corner at creation (`minY` of children). |
+
+<Note>
+When generating a `group` in JSON, set `anchor: "center"`, `x: originX + width / 2`, `y: originY + height / 2`, and place the `group` layer **after** its children in `layers[]`.
+</Note>

@@ -1,0 +1,28 @@
+---
+title: "Icons & Fonts"
+description: "Using FontAwesome icon names and Google Fonts in JSON templates."
+---
+
+# Icons & Fonts
+
+## FontAwesome Icons
+
+Dezigner bundles **FontAwesome Free** (`Solid`, `Regular`, and `Brands`) directly in the studio. You never need to paste raw SVG markup for standard icons—just provide `iconName`.
+
+### Accepted `iconName` Formats
+
+| Format | Example | Resolution |
+| :--- | :--- | :--- |
+| Full FA6 class | `"fa-solid fa-phone"`, `"fa-brands fa-instagram"`, `"fa-regular fa-heart"` | Exact pack lookup |
+| Short FA class | `"fa-phone"`, `"fa-star"` | Searches Solid → Regular → Brands |
+| Bare name | `"phone"`, `"award"`, `"graduation-cap"` | Searches Solid → Regular → Brands |
+| CamelCase | `"faPhone"` | Normalized to `"phone"` |
+
+### Common ERP & Poster Icons
+- **Contact**: `"fa-solid fa-phone"`, `"fa-solid fa-envelope"`, `"fa-solid fa-globe"`, `"fa-solid fa-location-dot"`
+- **Social**: `"fa-brands fa-instagram"`, `"fa-brands fa-whatsapp"`, `"fa-brands fa-youtube"`, `"fa-brands fa-linkedin"`
+- **Events & Awards**: `"fa-solid fa-award"`, `"fa-solid fa-trophy"`, `"fa-solid fa-graduation-cap"`, `"fa-solid fa-calendar-days"`, `"fa-solid fa-clock"`, `"fa-solid fa-star"`
+
+## Google Fonts
+
+Set `fontFamily` on any `text` layer to any Google Font family name (e.g. `"Inter"`, `"Space Grotesk"`, `"Bebas Neue"`, `"Playfair Display"`, `"Montserrat"`, `"Poppins"`, `"Anek Malayalam"`). Dezigner loads Google Fonts dynamically on demand via `/api/google-fonts` and re-measures text bounds automatically once loaded.

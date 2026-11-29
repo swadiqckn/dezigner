@@ -1,0 +1,72 @@
+---
+title: ".dzc Component Format"
+description: "Complete specification of the DesignComponentFile (.dzc) JSON schema for reusable design blocks."
+---
+
+# `.dzc` Component Format (`DesignComponentFile`)
+
+A `.dzc` file represents a reusable design component (such as a header banner, contact footer, badge, or QR/photo card) that can be imported into any open Dezigner canvas.
+
+## Root Schema
+
+| Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `version` | `number` | Yes | Schema version (`1`). |
+| `type` | `"dezigner-component"` | Yes | Must be `"dezigner-component"`. |
+| `name` | `string` | Yes | Display name of the component. |
+| `layers` | `CanvasLayer[]` | Yes | Array of layers making up the component. |
+| `customFonts` | `CustomFontItem[]` | No | Optional embedded custom fonts used by component text layers. |
+| `createdAt` | `string` | Yes | ISO-8601 timestamp string. |
+
+## Example `.dzc` File
+
+```json
+{
+  "version": 1,
+  "type": "dezigner-component",
+  "name": "Contact Footer Strip",
+  "layers": [
+    {
+      "id": "footer-bg",
+      "name": "Footer Background",
+      "type": "rect",
+      "anchor": "top-left",
+      "x": 0,
+      "y": 0,
+      "width": 900,
+      "height": 80,
+      "fill": "#1E1B4B",
+      "cornerRadius": 16
+    },
+    {
+      "id": "footer-icon",
+      "name": "Globe Icon",
+      "type": "icon",
+      "anchor": "top-left",
+      "x": 28,
+      "y": 24,
+      "width": 32,
+      "height": 32,
+      "iconName": "fa-solid fa-globe",
+      "fill": "#A78BFA",
+      "stroke": "#A78BFA",
+      "strokeWidth": 0
+    },
+    {
+      "id": "footer-text",
+      "name": "Website URL",
+      "type": "text",
+      "anchor": "top-left",
+      "x": 76,
+      "y": 26,
+      "width": 700,
+      "text": "www.institution.edu",
+      "fontSize": 24,
+      "fontFamily": "Inter",
+      "fontWeight": "600",
+      "color": "#FFFFFF"
+    }
+  ],
+  "createdAt": "2026-11-29T12:00:00.000Z"
+}
+```

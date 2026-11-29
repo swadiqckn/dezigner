@@ -1,0 +1,90 @@
+---
+title: "Component File (.dzc)"
+description: "JSON schema and examples for .dzc (DesignComponentFile) reusable layer bundles."
+---
+
+A `.dzc` file stores a reusable set of layers (for example, a contact info block, a signature strip, or a social footer) that can be imported onto any existing canvas without replacing the whole project.
+
+## Schema (`DesignComponentFile`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | `number` | Yes | Schema version. Use `1`. |
+| `type` | `"dezigner-component"` | Yes | Must be `"dezigner-component"` so Dezigner and PWAs recognize it as a component bundle. |
+| `name` | `string` | Yes | Component name. |
+| `layers` | `CanvasLayer[]` | Yes | Array of layers included in this component. |
+| `customFonts` | `CustomFontItem[]` | No | Optional embedded custom fonts. |
+| `createdAt` | `string` | Yes | ISO-8601 timestamp string. |
+
+## Example `.dzc` (Contact Footer Group)
+
+```json
+{
+  "version": 1,
+  "type": "dezigner-component",
+  "name": "Phone Contact Pill",
+  "layers": [
+    {
+      "id": "cmp-bg",
+      "name": "Pill Background",
+      "type": "rect",
+      "anchor": "top-left",
+      "x": 100,
+      "y": 100,
+      "width": 360,
+      "height": 64,
+      "cornerRadius": 32,
+      "fill": "#7C3AED",
+      "groupId": "cmp-group"
+    },
+    {
+      "id": "cmp-icon",
+      "name": "Phone Icon",
+      "type": "icon",
+      "anchor": "top-left",
+      "iconName": "fa-solid fa-phone",
+      "x": 124,
+      "y": 118,
+      "width": 28,
+      "height": 28,
+      "fill": "#FFFFFF",
+      "stroke": "#FFFFFF",
+      "groupId": "cmp-group"
+    },
+    {
+      "id": "cmp-text",
+      "name": "Phone Number",
+      "type": "text",
+      "anchor": "top-left",
+      "text": "+1 (555) 234-5678",
+      "x": 168,
+      "y": 120,
+      "width": 270,
+      "autoWidth": false,
+      "fontSize": 22,
+      "fontFamily": "'Inter', sans-serif",
+      "fontWeight": "700",
+      "color": "#FFFFFF",
+      "isTemplate": true,
+      "templateId": "phone",
+      "groupId": "cmp-group"
+    },
+    {
+      "id": "cmp-group",
+      "name": "Phone Contact Pill",
+      "type": "group",
+      "anchor": "center",
+      "x": 280,
+      "y": 132,
+      "originX": 100,
+      "originY": 100,
+      "width": 360,
+      "height": 64,
+      "scaleX": 1,
+      "scaleY": 1,
+      "layerIds": ["cmp-bg", "cmp-icon", "cmp-text"]
+    }
+  ],
+  "createdAt": "2026-11-29T00:00:00.000Z"
+}
+```

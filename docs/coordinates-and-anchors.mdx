@@ -1,0 +1,23 @@
+---
+title: "Coordinates & Anchors"
+description: "How Dezigner positions layers on the canvas so AI-generated layouts align pixel-perfectly."
+---
+
+# Coordinates & Anchors
+
+Understanding Dezigner's coordinate model prevents off-center or shifted elements in AI-generated JSON.
+
+## Two Positioning Conventions
+
+1. **Anchor-Offset Layers** (`text`, `image`, `icon`, `path`, `rect`, `group`):
+   - Konva applies `offsetX` / `offsetY` based on `layer.anchor` (defaults to `"center"`).
+   - `(layer.x, layer.y)` is the position of the **anchor point** on the canvas.
+   - **Tip for AI generation**: Set `"anchor": "top-left"` whenever you want `(x, y)` to mean the exact top-left corner (`left = x, top = y`).
+   - If using `"anchor": "center"`, then `left = x - (width * scaleX) / 2` and `top = y - (height * scaleY) / 2`.
+
+2. **Top-Left Layers** (`circle`, `star`, `polygon`, `line`, `badge`):
+   - `(layer.x, layer.y)` is **always the top-left corner** of the bounding box, regardless of `anchor`.
+
+## Scaling Text Layers
+
+When resizing text programmatically, update `fontSize` directly (keeping `scaleX: 1`, `scaleY: 1`). For fixed-width wrapped paragraphs, set `"autoWidth": false` and specify `"width"`.

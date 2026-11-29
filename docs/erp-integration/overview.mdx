@@ -1,0 +1,61 @@
+---
+title: "ERP Integration Overview"
+description: "Embed Dezigner inside your ERP, inject tenant branding, and let an AI assistant generate .dezign/.dzc templates."
+---
+
+Dezigner is built to be embedded inside school, institution, or business ERPs via an `<iframe>` or WebView.
+
+## Architecture: ERP + AI Assistant + Dezigner
+
+1. **User prompts the ERP AI Assistant** (e.g., *"Create an A4 Landscape Merit Certificate for our school with gold borders and a photo placeholder"*).
+2. **AI Assistant** (trained on these docs) outputs a valid JSON object matching [`ProjectWorkFile`](/docs/ai-json-spec/project-file) or [`DesignComponentFile`](/docs/ai-json-spec/component-file).
+3. **ERP parses the JSON** and either:
+   - Saves it as a `.dezign` or `.dzc` file in your ERP storage, **or**
+   - Loads it directly into Dezigner via URL parameters or `postMessage`.
+4. **User customizes** the design in Dezigner, exports high-res PNG/JPG/PDF, or runs **Bulk CSV Generation** for hundreds of records.
+
+## URL Parameters
+
+Pass configuration directly in the iframe/window URL (`https://dezigner.vercel.app?...`):
+
+| Parameter | Format | Description |
+| --- | --- | --- |
+| `project` | Base64 JSON, raw JSON, or HTTPS URL | Loads a full `.dezign` (`ProjectWorkFile`) on startup. |
+| `config` | Base64 JSON or URL-encoded JSON | Loads an `ERPExternalConfig` (canvas + tenant branding + protected layers). |
+| `csv` | URL-encoded CSV, Base64 CSV, or HTTPS URL | Pre-loads Bulk CSV rows and enters Bulk Preview mode. |
+| `institution` | URL-encoded string | Quick tenant branding injection. |
+
+### `ERPExternalConfig` Payload
+
+```json
+{
+  "version": 1,
+  "canvas": {
+    "width": 1080,
+    "height": 1350,
+    "background": "#FFFFFF",
+    "name": "Institution Poster"
+  },
+  "layers": [
+    {
+      "id": "erp-logo",
+      "name": "Institution Logo",
+      "type": "image",
+      "src": "https://cdn.example.com/logo.png",
+      "anchor": "top-left",
+      "x": 40,
+      "y": 40,
+      "width": 140,
+      "height": 140,
+      "deletable": false,
+      "locked": true
+    }
+  ],
+  "meta": {
+    "tenantId": "school-001",
+    "tenantName": "Madin Academy",
+    "callbackUrl": "https://erp.example.com/api/poster-saved",
+    "exportFormat": "png"
+  }
+}
+```

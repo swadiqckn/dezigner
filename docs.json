@@ -1,0 +1,50 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Dezigner Studio",
+  "colors": {
+    "primary": "#7C3AED",
+    "light": "#A855F7",
+    "dark": "#6D28D9"
+  },
+  "favicon": "/icon.svg",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "docs/introduction",
+              "docs/quickstart"
+            ]
+          },
+          {
+            "group": "AI & JSON Generation",
+            "pages": [
+              "docs/ai-json-spec/overview",
+              "docs/ai-json-spec/project-file",
+              "docs/ai-json-spec/component-file",
+              "docs/ai-json-spec/layer-types"
+            ]
+          },
+          {
+            "group": "ERP Integration",
+            "pages": [
+              "docs/erp-integration/overview",
+              "docs/erp-integration/bridges"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "navbar": {
+    "primary": {
+      "type": "button",
+      "label": "Open Studio",
+      "href": "https://dezigner.vercel.app"
+    }
+  }
+}

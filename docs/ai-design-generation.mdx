@@ -1,0 +1,97 @@
+---
+title: "AI Design Generation Guide"
+description: "How an ERP AI assistant should generate JSON output that converts directly into .dezign or .dzc files."
+---
+
+# AI Design Generation Guide
+
+When an ERP integrates Dezigner with an AI assistant, the AI does **not** need to output binary files. Both `.dezign` (full poster/card project) and `.dzc` (reusable component) are **plain UTF-8 JSON**.
+
+The ERP simply:
+1. Prompts the AI assistant with the schema rules below (or feeds these Mintlify docs via RAG/MCP).
+2. Parses the JSON block from the AI's response.
+3. Either **saves it as `<name>.dezign` / `<name>.dzc`**, or **injects it directly** into the embedded Dezigner studio via `postMessage` (`LOAD_WORK_FILE`) or `window.DezignerBridge.loadProject(json)`.
+
+## Decision Tree: `.dezign` vs `.dzc`
+
+- Output a **`.dezign`** (`ProjectWorkFile`) when the user asks for a complete poster, certificate, ID card, flyer, or social post (includes canvas `width`, `height`, and `background`).
+- Output a **`.dzc`** (`DesignComponentFile`) when the user asks for a reusable block/badge/header/card widget to drop onto an existing design (`type: "dezigner-component"` + `layers` array).
+
+## Strict Rules for AI Generators
+
+<Warning>
+Follow these 6 rules so every AI-generated JSON renders cleanly with zero broken positions, missing icons, or clipped text:
+</Warning>
+
+1. **Unique `id` on every layer**: Use short unique strings like `"bg-shape-1"`, `"title-1"`, `"icon-phone"`.
+2. **Coordinate convention** (see [Coordinates & Anchors](/docs/coordinates-and-anchors)):
+   - For `text`, `image`, `icon`, `path`, `rect`, and `group`: `(x, y)` is the **anchor point** position. If you omit `anchor` (default `'center'`) or set `anchor: "center"`, `(x, y)` is the **center** of the layer. If you set `anchor: "top-left"`, `(x, y)` is the **top-left corner**.
+   - **Recommended for AI**: Either explicitly set `"anchor": "top-left"` on `text`/`image`/`icon`/`path`/`rect` layers so `(x, y)` is always top-left, **or** keep `"anchor": "center"` and place `(x, y)` at the desired center coordinate.
+   - For `circle`, `star`, `polygon` (regular), `line`, and `badge`: `(x, y)` is **always the top-left corner** of the bounding box.
+3. **FontAwesome icon names only**: For `type: "icon"`, set `"iconName"` to a standard FontAwesome name like `"fa-solid fa-phone"`, `"fa-brands fa-instagram"`, or `"fa-regular fa-calendar"`. **Never** invent custom `svgString` paths for standard icons.
+4. **Custom vector shapes**: Use `"type": "path"` with an SVG `"data"` string and `"viewBox": [0, 0, vbW, vbH]`.
+5. **Layer order (`z-index`)**: `layers[0]` is the **bottom-most** layer; `layers[layers.length - 1]` is the **top-most** layer.
+6. **Groups**: A `group` layer must appear **after** its child layers in `layers`, list their IDs in `layerIds`, and set `originX` / `originY` to the group's world top-left `(minX, minY)` (see [Layer Types](/docs/layer-types#group-layer)).
+
+## Complete Minimal `.dezign` Example
+
+```json
+{
+  "version": 1,
+  "title": "Modern Event Poster",
+  "width": 1080,
+  "height": 1350,
+  "presetName": "Instagram Portrait",
+  "background": {
+    "type": "solid",
+    "color": "#0F172A"
+  },
+  "layers": [
+    {
+      "id": "accent-bar",
+      "name": "Accent Bar",
+      "type": "rect",
+      "anchor": "top-left",
+      "x": 80,
+      "y": 100,
+      "width": 120,
+      "height": 12,
+      "fill": "#7C3AED",
+      "cornerRadius": 6
+    },
+    {
+      "id": "event-title",
+      "name": "Event Title",
+      "type": "text",
+      "anchor": "top-left",
+      "x": 80,
+      "y": 140,
+      "width": 920,
+      "text": "ANNUAL TECH SUMMIT 2026",
+      "fontSize": 72,
+      "fontFamily": "Space Grotesk",
+      "fontWeight": "800",
+      "color": "#FFFFFF",
+      "textAlign": "left",
+      "isTemplate": true,
+      "templateId": "event_title",
+      "templateType": "text"
+    },
+    {
+      "id": "phone-icon",
+      "name": "Phone Icon",
+      "type": "icon",
+      "anchor": "top-left",
+      "x": 80,
+      "y": 1200,
+      "width": 36,
+      "height": 36,
+      "iconName": "fa-solid fa-phone",
+      "fill": "#A78BFA",
+      "stroke": "#A78BFA",
+      "strokeWidth": 0
+    }
+  ],
+  "savedAt": "2026-11-29T12:00:00.000Z"
+}
+```

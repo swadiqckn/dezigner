@@ -1,0 +1,21 @@
+---
+title: "PWA & File Associations"
+description: "Install Dezigner as a desktop/mobile app and open .dezign and .dzc files directly."
+---
+
+## Installable Progressive Web App (PWA)
+
+Dezigner ships with a Web App Manifest (`/manifest.webmanifest`), Service Worker (`/sw.js`), and `minimal-ui` navigation controls (**Back** and **Refresh** buttons in the PWA header).
+
+### Installing on Desktop (Chrome / Edge)
+1. Open **[dezigner.vercel.app](https://dezigner.vercel.app)**.
+2. Click the **Install** icon in the browser address bar.
+3. Dezigner opens in its own app window and automatically follows your OS Dark/Light theme (or your chosen override).
+
+## Opening `.dezign` and `.dzc` Files
+
+The PWA registers `file_handlers` for both extensions:
+- **`.dezign`**: Full project file — loaded via `loadWorkFile()`.
+- **`.dzc`**: Reusable design component — imported onto the current canvas via `importComponentFile()`.
+
+When you double-click a `.dezign` or `.dzc` file in Windows Explorer / macOS Finder and choose **Dezigner**, `window.launchQueue` reads the file and loads it directly (skipping the auto-saved cache restore so your opened file is never overwritten).

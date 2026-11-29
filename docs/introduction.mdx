@@ -1,0 +1,34 @@
+---
+title: "Introduction"
+description: "Dezigner (Poster Designer Studio) — Browser-based vector & poster editor with AI-friendly JSON schemas, PWA support, and ERP integration."
+---
+
+**Dezigner** is a modern, browser-based graphic and poster design studio built with Next.js and Konva. It works both as a standalone **installable desktop/mobile PWA** and as an **embeddable design engine** inside ERP systems.
+
+## Key Capabilities
+
+<CardGroup cols={2}>
+  <Card title="AI-Ready JSON Format" icon="wand-magic-sparkles" href="/docs/ai-json-spec/overview">
+    Generate complete posters (`.dezign`) or reusable components (`.dzc`) from pure JSON using standard FontAwesome icon names, Google Fonts, and SVG paths.
+  </Card>
+  <Card title="ERP & Bulk Generation" icon="building" href="/docs/erp-integration/overview">
+    Inject tenant branding, lock protected layers, bind template variables, and batch-generate posters from CSV data via URL params, `postMessage`, or `DezignerBridge`.
+  </Card>
+  <Card title="Smart-Object Groups" icon="layer-group" href="/docs/ai-json-spec/layer-types#group-layer">
+    Group layers (including nested groups) so scaling, rotating, and opacity act like a single Smart Object while preserving crisp vector & text exports.
+  </Card>
+  <Card title="Installable Desktop PWA" icon="desktop" href="/docs/quickstart#installable-pwa--file-associations">
+    Install Dezigner as a standalone app with System/Light/Dark themes and OS file association to open `.dezign` and `.dzc` files directly.
+  </Card>
+</CardGroup>
+
+## File Formats
+
+| Extension | Type | Purpose |
+| --- | --- | --- |
+| `.dezign` | `ProjectWorkFile` | Full poster/card project including canvas dimensions, background, layers, and custom fonts. |
+| `.dzc` | `DesignComponentFile` | Reusable component bundle (e.g. a header badge, contact card, or group) that can be imported into any open canvas. |
+
+<Note>
+  Both `.dezign` and `.dzc` are **plain UTF-8 JSON files**. An ERP or AI assistant can output standard JSON and save or pass it with a `.dezign` or `.dzc` extension—no binary encoding is required.
+</Note>

@@ -1,0 +1,68 @@
+---
+title: ".dezign Project Format"
+description: "Complete specification of the ProjectWorkFile (.dezign) JSON schema."
+---
+
+# `.dezign` Project Format (`ProjectWorkFile`)
+
+A `.dezign` file stores a complete poster, certificate, or card project.
+
+## Root Schema
+
+| Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `version` | `number` | Yes | Schema version (`1`). |
+| `title` | `string` | Yes | Project name shown in the header and used for exports. |
+| `width` | `number` | Yes | Canvas width in pixels (e.g. `1080`, `1011` for CR80 ID card, `3508` for A4). |
+| `height` | `number` | Yes | Canvas height in pixels (e.g. `1350`, `638` for CR80 ID card, `2480` for A4). |
+| `presetName` | `string` | Yes | Human-readable preset label (e.g. `"Instagram Portrait"`, `"ID Card Landscape (CR80)"`). |
+| `background` | `CanvasBackground` | Yes | Canvas background configuration (solid, gradient, or image). |
+| `layers` | `CanvasLayer[]` | Yes | Ordered array of layers from bottom (`0`) to top (`length - 1`). |
+| `customFonts` | `CustomFontItem[]` | No | Optional embedded custom fonts (`{ name, family, dataUrl, format }`). |
+| `savedAt` | `string` | Yes | ISO-8601 timestamp string. |
+
+## `CanvasBackground`
+
+### Solid
+```json
+{
+  "type": "solid",
+  "color": "#FFFFFF"
+}
+```
+
+### Gradient (`linear` or `radial`)
+```json
+{
+  "type": "gradient",
+  "color": "#4F46E5",
+  "gradient": {
+    "type": "linear",
+    "angle": 135,
+    "stops": [
+      { "offset": 0, "color": "#7C3AED" },
+      { "offset": 1, "color": "#1E1B4B" }
+    ]
+  }
+}
+```
+
+### Image
+```json
+{
+  "type": "image",
+  "color": "#FFFFFF",
+  "imageSrc": "https://example.com/backdrop.jpg"
+}
+```
+
+## ERP Conversion Snippet (JSON → `.dezign`)
+
+```ts
+// Parse AI output and download or save as .dezign
+const workFile: ProjectWorkFile = JSON.parse(aiJsonString);
+const blob = new Blob([JSON.stringify(workFile, null, 2)], {
+  type: 'application/json',
+});
+// Save as `${workFile.title || 'design'}.dezign`
+```
