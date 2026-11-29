@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Stage, Layer, Rect, Transformer, Line, Circle } from 'react-konva';
+import { Stage, Layer, Rect, Transformer, Line, Circle, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
 import { useEditorStore } from '@/store/useEditorStore';
 import { CanvasLayerItem } from './CanvasLayerItem';
@@ -15,6 +15,58 @@ interface KonvaStageProps {
 interface AlignmentLine {
   orientation: 'vertical' | 'horizontal';
   position: number;
+}
+
+function BackgroundImageNode({
+  src,
+  fallbackColor,
+  width,
+  height,
+}: {
+  src: string;
+  fallbackColor: string;
+  width: number;
+  height: number;
+}) {
+  const [imageObj, setImageObj] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (!src) return;
+    let cancelled = false;
+    const img = new window.Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      if (!cancelled) setImageObj(img);
+    };
+    img.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  if (!imageObj) {
+    return (
+      <Rect
+        name="canvas-background-node"
+        x={0}
+        y={0}
+        width={width}
+        height={height}
+        fill={fallbackColor || '#FFFFFF'}
+      />
+    );
+  }
+
+  return (
+    <KonvaImage
+      name="canvas-background-node"
+      x={0}
+      y={0}
+      width={width}
+      height={height}
+      image={imageObj}
+    />
+  );
 }
 
 export default function KonvaStage({ onStageReady }: KonvaStageProps) {
@@ -324,7 +376,14 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
         >
           <Layer ref={layerRef}>
           {/* Background Canvas Node */}
-          {background.type === 'gradient' && background.gradient ? (
+          {background.type === 'image' && background.imageSrc ? (
+            <BackgroundImageNode
+              src={background.imageSrc}
+              fallbackColor={background.color || '#FFFFFF'}
+              width={width}
+              height={height}
+            />
+          ) : background.type === 'gradient' && background.gradient ? (
             <Rect
               name="canvas-background-node"
               x={0}

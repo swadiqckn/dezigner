@@ -2,8 +2,10 @@
 
 import React from 'react';
 import { CanvasLayer, TextLayer, ShapeLayer, ImageLayer, IconLayer, PathLayer, BadgeLayer } from '@/types/editor';
+import { useEditorStore } from '@/store/useEditorStore';
+import { useGenerativeStore } from '@/modules/generative-background/store/useGenerativeStore';
 import ColorPickerSection from './ColorPickerSection';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, Wand2, X } from 'lucide-react';
 
 interface PaintAppearanceSectionProps {
   layer: CanvasLayer;
@@ -55,6 +57,9 @@ function ToggleSwitch({
 }
 
 export default function PaintAppearanceSection({ layer, onChange }: PaintAppearanceSectionProps) {
+  const { background, setIsGenerativeStudioOpen } = useEditorStore();
+  const createdBackgrounds = useGenerativeStore((s) => s.createdBackgrounds);
+
   const hasFill =
     layer.type === 'text' ||
     layer.type === 'rect' ||
@@ -74,13 +79,29 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
 
   const handleFillChange = (color: string) => {
     if (layer.type === 'text') {
-      onChange({ color } as Partial<TextLayer>);
+      onChange({ color, fillPatternSrc: undefined } as Partial<TextLayer>);
     } else if (layer.type === 'icon') {
-      onChange({ fill: color, stroke: color } as Partial<IconLayer>);
+      onChange({ fill: color, stroke: color, fillPatternSrc: undefined } as Partial<IconLayer>);
     } else {
-      onChange({ fill: color } as Partial<ShapeLayer>);
+      onChange({ fill: color, fillPatternSrc: undefined } as Partial<ShapeLayer>);
     }
   };
+
+  const availableBackgroundFills = React.useMemo(() => {
+    const items: Array<{ id: string; name: string; dataUrl: string }> = [];
+    const seen = new Set<string>();
+    if (background.type === 'image' && background.imageSrc) {
+      seen.add(background.imageSrc);
+      items.push({ id: 'canvas-bg', name: 'Canvas BG', dataUrl: background.imageSrc });
+    }
+    for (const bg of createdBackgrounds) {
+      if (!seen.has(bg.dataUrl)) {
+        seen.add(bg.dataUrl);
+        items.push({ id: bg.id, name: bg.name, dataUrl: bg.dataUrl });
+      }
+    }
+    return items;
+  }, [background, createdBackgrounds]);
 
   const hasBorder = layer.type !== 'group' && layer.type !== 'icon';
   const strokeColor = (layer as ShapeLayer | PathLayer | TextLayer | ImageLayer).stroke || '#0F172A';
@@ -167,15 +188,78 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
         </div>
       </div>
 
-      {/* 2. Fill Color */}
+      {/* 2. Fill Color & Created Background Fills */}
       {hasFill && (
-        <ColorPickerSection
-          label={layer.type === 'text' ? 'Text Fill Color' : layer.type === 'icon' ? 'Icon Color' : 'Fill Color'}
-          value={fillValue}
-          onChange={handleFillChange}
-          allowTransparent={layer.type !== 'text' && layer.type !== 'icon'}
-          defaultValue={layer.type === 'text' ? '#0F172A' : '#39216C'}
-        />
+        <div className="space-y-3">
+          <ColorPickerSection
+            label={layer.type === 'text' ? 'Text Fill Color' : layer.type === 'icon' ? 'Icon Color' : 'Fill Color'}
+            value={fillValue}
+            onChange={handleFillChange}
+            allowTransparent={layer.type !== 'text' && layer.type !== 'icon'}
+            defaultValue={layer.type === 'text' ? '#0F172A' : '#39216C'}
+          />
+
+          <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                Created Background Fill
+              </span>
+              <div className="flex items-center gap-1">
+                {layer.fillPatternSrc && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ fillPatternSrc: undefined })}
+                    className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-500 hover:text-red-600 px-1.5 py-0.5 rounded bg-white border border-slate-200"
+                    title="Clear background fill"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                    <span>Clear</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsGenerativeStudioOpen(true)}
+                  className="flex items-center gap-1 text-[10px] font-bold text-purple-700 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-2 py-0.5 rounded-md border border-purple-200 transition-colors"
+                >
+                  <Wand2 className="w-2.5 h-2.5" />
+                  <span>Generate</span>
+                </button>
+              </div>
+            </div>
+
+            {availableBackgroundFills.length > 0 ? (
+              <div className="grid grid-cols-4 gap-1.5">
+                {availableBackgroundFills.map((item) => {
+                  const isActive = layer.fillPatternSrc === item.dataUrl;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onChange({ fillPatternSrc: item.dataUrl })}
+                      title={`Use ${item.name} as fill`}
+                      className={`relative h-10 rounded-lg overflow-hidden border-2 transition-all bg-white ${
+                        isActive
+                          ? 'border-purple-600 ring-2 ring-purple-300'
+                          : 'border-slate-200 hover:border-purple-400'
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.dataUrl}
+                        alt={item.name}
+                        className="w-full h-full object-cover block"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[10px] text-slate-400">
+                Create a background in Generative Studio to use it as a fill here.
+              </p>
+            )}
+          </div>
+        </div>
       )}
 
       {/* 3. Border & Stroke (Master Toggle) */}

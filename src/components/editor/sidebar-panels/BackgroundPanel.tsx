@@ -3,10 +3,10 @@
 import React, { useState } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
 import ColorPickerSection from '../properties/ColorPickerSection';
-import { Palette, Sparkles, ArrowRightLeft, Compass } from 'lucide-react';
+import { Palette, Sparkles, ArrowRightLeft, Compass, Wand2 } from 'lucide-react';
 
 export default function BackgroundPanel() {
-  const { background, setCanvasBackground } = useEditorStore();
+  const { background, setCanvasBackground, setIsGenerativeStudioOpen } = useEditorStore();
 
   // Mode: 'solid' or 'gradient'
   const isCurrentlyGradient = background.type === 'gradient';
@@ -85,6 +85,26 @@ export default function BackgroundPanel() {
           Set custom solid color or design custom multi-angle gradients.
         </p>
       </div>
+
+      {/* Generative Background Studio Entry Point */}
+      <button
+        type="button"
+        onClick={() => setIsGenerativeStudioOpen(true)}
+        className="w-full p-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-sm transition-all flex items-center justify-between gap-3 text-left group shrink-0"
+      >
+        <div className="min-w-0">
+          <div className="text-xs font-bold flex items-center gap-1.5">
+            <Wand2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Generative Background Studio</span>
+          </div>
+          <p className="text-[10px] text-white/85 mt-0.5 leading-snug">
+            Create procedural SVG waves, geometry, meshes &amp; blobs
+          </p>
+        </div>
+        <span className="text-[10px] font-bold bg-white/20 group-hover:bg-white/30 px-2 py-1 rounded-lg shrink-0">
+          Open
+        </span>
+      </button>
 
       {/* Mode Switcher Tabs */}
       <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200">

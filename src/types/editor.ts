@@ -37,6 +37,7 @@ export interface BaseLayer {
   groupId?: string; // If grouped inside a parent group
   opacity?: number; // 0 to 1
   blendMode?: GlobalCompositeOperation;
+  fillPatternSrc?: string; // Optional SVG/image data URL used as pattern fill for shapes, paths, icons, and text
   visible?: boolean;
   locked?: boolean; // UX restriction: cannot drag or resize
   deletable?: boolean; // Cannot delete if false (ERP protection)
@@ -235,6 +236,7 @@ export interface CanvasBackground {
     stops: Array<{ offset: number; color: string }>;
   };
   imageSrc?: string;
+  svgMarkup?: string;
 }
 
 export interface PosterTemplate {

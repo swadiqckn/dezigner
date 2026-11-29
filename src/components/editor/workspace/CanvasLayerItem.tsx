@@ -36,6 +36,62 @@ interface CanvasLayerItemProps {
   onDoubleClick?: () => void;
 }
 
+function usePatternImage(src?: string): HTMLImageElement | null {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (!src) {
+      setImg(null);
+      return;
+    }
+    let cancelled = false;
+    const image = new window.Image();
+    image.crossOrigin = 'Anonymous';
+    image.onload = () => {
+      if (!cancelled) setImg(image);
+    };
+    image.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  return img;
+}
+
+function getFillPatternProps(
+  patternImg: HTMLImageElement | null,
+  boxW: number,
+  boxH: number,
+  centered = false,
+  offsetX = 0,
+  offsetY = 0
+) {
+  if (!patternImg || !patternImg.naturalWidth || !patternImg.naturalHeight) {
+    return {};
+  }
+  const safeW = Math.max(1, boxW);
+  const safeH = Math.max(1, boxH);
+  const scale = Math.max(
+    safeW / patternImg.naturalWidth,
+    safeH / patternImg.naturalHeight
+  );
+  const drawW = patternImg.naturalWidth * scale;
+  const drawH = patternImg.naturalHeight * scale;
+  const x = centered ? -drawW / 2 : (safeW - drawW) / 2;
+  const y = centered ? -drawH / 2 : (safeH - drawH) / 2;
+
+  return {
+    fillPriority: 'pattern' as const,
+    fillPatternImage: patternImg,
+    fillPatternRepeat: 'no-repeat' as const,
+    fillPatternScaleX: scale,
+    fillPatternScaleY: scale,
+    fillPatternX: x + offsetX,
+    fillPatternY: y + offsetY,
+  };
+}
+
 export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps>(
   ({
     layer,
@@ -52,6 +108,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
     onDragEnd,
     onDoubleClick,
   }, ref) => {
+    const patternImg = usePatternImage(layer.fillPatternSrc);
+
     // If hidden, do not render
     if (layer.visible === false) return null;
 
@@ -208,6 +266,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             scaleX={layer.scaleX ?? 1}
             scaleY={layer.scaleY ?? 1}
             fill={(layer as ShapeLayer).fill}
+            {...getFillPatternProps(patternImg, layer.width, layer.height || layer.width)}
             stroke={(layer as ShapeLayer).stroke}
             strokeWidth={(layer as ShapeLayer).strokeWidth || 0}
             cornerRadius={(layer as ShapeLayer).cornerRadii || (layer as ShapeLayer).cornerRadius || 0}
@@ -242,6 +301,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             y={layer.y + radius}
             radius={radius}
             fill={(layer as ShapeLayer).fill}
+            {...getFillPatternProps(patternImg, radius * 2, radius * 2, true)}
             stroke={(layer as ShapeLayer).stroke}
             strokeWidth={(layer as ShapeLayer).strokeWidth || 0}
             rotation={layer.rotation || 0}
@@ -274,6 +334,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             innerRadius={innerRad}
             outerRadius={outerRad}
             fill={shape.fill}
+            {...getFillPatternProps(patternImg, outerRad * 2, outerRad * 2, true)}
             stroke={shape.stroke}
             strokeWidth={shape.strokeWidth || 0}
             rotation={layer.rotation || 0}
@@ -310,6 +371,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               scaleX={(layer.width / 100) * (layer.scaleX ?? 1)}
               scaleY={(h / 100) * (layer.scaleY ?? 1)}
               fill={shape.fill}
+              {...getFillPatternProps(patternImg, 100, 100)}
               stroke={shape.stroke}
               strokeWidth={shape.strokeWidth || 0}
               rotation={layer.rotation || 0}
@@ -336,6 +398,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             sides={shape.sides || 3}
             radius={radius}
             fill={shape.fill}
+            {...getFillPatternProps(patternImg, radius * 2, radius * 2, true)}
             stroke={shape.stroke}
             strokeWidth={shape.strokeWidth || 0}
             rotation={layer.rotation || 0}
@@ -436,6 +499,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               scaleX={scaleXFactor}
               scaleY={scaleYFactor}
               fill={p.fill}
+              {...getFillPatternProps(patternImg, vbW, vbH, false, vbMinX, vbMinY)}
               stroke={p.stroke}
               strokeWidth={p.strokeWidth || 0}
               dash={p.dash}
@@ -476,6 +540,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               width={layer.width}
               height={layer.height}
               fill={badge.fill}
+              {...getFillPatternProps(patternImg, layer.width, layer.height || 50)}
               stroke={badge.stroke}
               strokeWidth={badge.strokeWidth || 0}
               cornerRadius={16}
@@ -598,6 +663,7 @@ const RenderTextLayer = React.forwardRef<
 >(({ layer, isDraggable, onSelect, onTransformEnd, onDragMove, onDragEnd, onDblClick }, ref) => {
   const [fontTick, setFontTick] = useState(0);
   const localNodeRef = useRef<Konva.Node | null>(null);
+  const patternImg = usePatternImage(layer.fillPatternSrc);
 
   const assignNodeRef = (node: Konva.Node | null) => {
     localNodeRef.current = node;
@@ -816,6 +882,7 @@ const RenderTextLayer = React.forwardRef<
             textDecoration={w.textDecoration}
             letterSpacing={letterSpacing}
             fill={w.fill}
+            {...getFillPatternProps(patternImg, textWidth, textHeight, false, -w.x, -w.y)}
             stroke={layer.stroke}
             strokeWidth={layer.strokeWidth || 0}
             shadowColor={layer.shadowColor}
@@ -852,6 +919,7 @@ const RenderTextLayer = React.forwardRef<
       letterSpacing={layer.letterSpacing || 0}
       lineHeight={layer.lineHeight || 1.2}
       fill={layer.color}
+      {...getFillPatternProps(patternImg, layer.width || 300, layer.height || layer.fontSize * 1.3)}
       stroke={layer.stroke}
       strokeWidth={layer.strokeWidth || 0}
       rotation={layer.rotation || 0}
@@ -1042,10 +1110,19 @@ const RenderIconLayer = React.forwardRef<
         : raw.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
     }
 
+    if (layer.fillPatternSrc && markup.includes('<svg')) {
+      const patternDef = `<defs><pattern id="icon-bg-pattern" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1"><image href="${layer.fillPatternSrc}" width="1" height="1" preserveAspectRatio="xMidYMid slice" /></pattern></defs>`;
+      markup = markup.replace(/(<svg[^>]*>)/i, `$1${patternDef}`);
+      markup = markup.replace(/fill="(?!none")[^"]*"/gi, 'fill="url(#icon-bg-pattern)"');
+      if (!/fill="url\(#icon-bg-pattern\)"/.test(markup)) {
+        markup = markup.replace(/<path /gi, '<path fill="url(#icon-bg-pattern)" ');
+      }
+    }
+
     const img = new window.Image();
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
     img.onload = () => setSvgImg(img);
-  }, [layer.iconName, layer.svgString, layer.stroke, layer.strokeWidth, layer.fill]);
+  }, [layer.iconName, layer.svgString, layer.stroke, layer.strokeWidth, layer.fill, layer.fillPatternSrc]);
 
   const iconOffset = getOffsetForAnchor(layer.anchor, layer.width, layer.height || layer.width);
 

@@ -4,7 +4,7 @@ import React from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
 import { CANVAS_PRESETS } from '@/constants/canvasPresets';
 import ColorPickerSection from './ColorPickerSection';
-import { Layout } from 'lucide-react';
+import { Layout, Wand2 } from 'lucide-react';
 
 export default function CanvasProperties() {
   const {
@@ -14,6 +14,7 @@ export default function CanvasProperties() {
     background,
     setCanvasSize,
     setCanvasBackground,
+    setIsGenerativeStudioOpen,
     title,
     setTitle,
   } = useEditorStore();
@@ -71,7 +72,16 @@ export default function CanvasProperties() {
       </div>
 
       {/* Background Color & Used Colors */}
-      <div className="pt-3 border-t border-slate-200">
+      <div className="pt-3 border-t border-slate-200 space-y-3">
+        <button
+          type="button"
+          onClick={() => setIsGenerativeStudioOpen(true)}
+          className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all"
+        >
+          <Wand2 className="w-3.5 h-3.5" />
+          <span>Generative Background Studio</span>
+        </button>
+
         <ColorPickerSection
           label="Background Color"
           value={background.color || '#FFFFFF'}
