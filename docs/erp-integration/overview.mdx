@@ -1,61 +1,68 @@
 ---
 title: "ERP Integration Overview"
-description: "Embed Dezigner inside your ERP, inject tenant branding, and let an AI assistant generate .dezign/.dzc templates."
+description: "Embed Dezigner inside your ERP, inject tenant branding, and drive dynamic templates via URL parameters."
 ---
 
-Dezigner is built to be embedded inside school, institution, or business ERPs via an `<iframe>` or WebView.
-
-## Architecture: ERP + AI Assistant + Dezigner
-
-1. **User prompts the ERP AI Assistant** (e.g., *"Create an A4 Landscape Merit Certificate for our school with gold borders and a photo placeholder"*).
-2. **AI Assistant** (trained on these docs) outputs a valid JSON object matching [`ProjectWorkFile`](/docs/ai-json-spec/project-file) or [`DesignComponentFile`](/docs/ai-json-spec/component-file).
-3. **ERP parses the JSON** and either:
-   - Saves it as a `.dezign` or `.dzc` file in your ERP storage, **or**
-   - Loads it directly into Dezigner via URL parameters or `postMessage`.
-4. **User customizes** the design in Dezigner, exports high-res PNG/JPG/PDF, or runs **Bulk CSV Generation** for hundreds of records.
+Dezigner is built to be embedded inside school, college, business, or print-shop ERPs (as an `<iframe>` or WebView) or launched directly via URL parameters.
 
 ## URL Parameters
 
-Pass configuration directly in the iframe/window URL (`https://dezigner.vercel.app?...`):
-
 | Parameter | Format | Description |
 | --- | --- | --- |
-| `project` | Base64 JSON, raw JSON, or HTTPS URL | Loads a full `.dezign` (`ProjectWorkFile`) on startup. |
-| `config` | Base64 JSON or URL-encoded JSON | Loads an `ERPExternalConfig` (canvas + tenant branding + protected layers). |
-| `csv` | URL-encoded CSV, Base64 CSV, or HTTPS URL | Pre-loads Bulk CSV rows and enters Bulk Preview mode. |
-| `institution` | URL-encoded string | Quick tenant branding injection. |
+| `?project=` | Base64 JSON, URL-encoded JSON, or HTTPS URL | Loads a complete `.dezign` (`ProjectWorkFile`) on startup. |
+| `?config=` | Base64 JSON or URL-encoded JSON | Loads an `ERPExternalConfig` payload (canvas size, background, tenant metadata, and layers). |
+| `?csv=` | URL-encoded CSV text or HTTPS URL to `.csv` | Loads bulk rows and immediately opens Bulk Preview mode. |
+| `?institution=` | String | Quick tenant preset identifier. |
 
-### `ERPExternalConfig` Payload
+## `ERPExternalConfig` Payload
 
 ```json
 {
   "version": 1,
   "canvas": {
-    "width": 1080,
-    "height": 1350,
+    "width": 1011,
+    "height": 638,
     "background": "#FFFFFF",
-    "name": "Institution Poster"
+    "name": "Student ID Card (CR80)"
+  },
+  "meta": {
+    "tenantId": "inst-101",
+    "tenantName": "Springfield Academy",
+    "callbackUrl": "https://erp.example.com/api/save-poster",
+    "readOnlyTenantLayers": true,
+    "exportFormat": "png"
   },
   "layers": [
     {
-      "id": "erp-logo",
+      "id": "school-logo",
       "name": "Institution Logo",
       "type": "image",
-      "src": "https://cdn.example.com/logo.png",
       "anchor": "top-left",
+      "src": "https://erp.example.com/logo.png",
       "x": 40,
       "y": 40,
-      "width": 140,
-      "height": 140,
-      "deletable": false,
-      "locked": true
+      "width": 100,
+      "height": 100,
+      "locked": true,
+      "deletable": false
+    },
+    {
+      "id": "student-name",
+      "name": "Student Name",
+      "type": "text",
+      "anchor": "top-left",
+      "text": "STUDENT NAME",
+      "x": 180,
+      "y": 220,
+      "width": 600,
+      "autoWidth": false,
+      "fontSize": 42,
+      "fontFamily": "'Inter', sans-serif",
+      "fontWeight": "bold",
+      "color": "#0F172A",
+      "isTemplate": true,
+      "templateId": "student_name"
     }
-  ],
-  "meta": {
-    "tenantId": "school-001",
-    "tenantName": "Madin Academy",
-    "callbackUrl": "https://erp.example.com/api/poster-saved",
-    "exportFormat": "png"
-  }
+  ]
 }
 ```

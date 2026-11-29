@@ -1,37 +1,36 @@
 ---
 title: "Layer Types Reference"
-description: "Complete reference for all 11 Dezigner layer types: text, image, shapes, FontAwesome icons, SVG paths, badges, and Smart-Object groups."
+description: "Complete specification of all CanvasLayer types supported by Dezigner."
 ---
 
-Every layer in `layers[]` extends `BaseLayer`.
+Every item in `layers[]` extends `BaseLayer`.
 
-## `BaseLayer` (Common Fields)
+## Common `BaseLayer` Properties
 
-| Field | Type | Default | Description |
+| Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `id` | `string` | required | Unique layer ID (e.g. `"title-1"`). |
-| `name` | `string` | required | Display name in the Layers panel. |
-| `type` | `LayerType` | required | `"text" \| "image" \| "rect" \| "circle" \| "line" \| "star" \| "polygon" \| "icon" \| "path" \| "badge" \| "group"` |
-| `x`, `y` | `number` | required | Position in canvas pixels. Use `"anchor": "top-left"` so `(x, y)` is always top-left. |
-| `width`, `height` | `number` | required | Dimensions in pixels (`height` optional for auto-height text/square). |
+| `id` | `string` | Required | Unique layer ID (e.g. `"title-1"`). |
+| `name` | `string` | Required | Display name in the Layers panel. |
+| `type` | `LayerType` | Required | `"text" \| "image" \| "rect" \| "circle" \| "line" \| "star" \| "polygon" \| "icon" \| "path" \| "badge" \| "group"` |
+| `x`, `y` | `number` | Required | Position in canvas pixels. Use `"anchor": "top-left"` for predictable top-left coordinates. |
+| `width` | `number` | Required | Base width in pixels. |
+| `height` | `number` | Optional | Base height in pixels. |
 | `anchor` | `AnchorPoint` | `"center"` | `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "center" \| "middle-right" \| "bottom-left" \| "bottom-center" \| "bottom-right"` |
 | `rotation` | `number` | `0` | Rotation in degrees. |
 | `scaleX`, `scaleY` | `number` | `1` | Scale multipliers. |
-| `opacity` | `number` | `1` | `0` to `1`. |
+| `opacity` | `number` | `1` | Opacity from `0` to `1`. |
 | `blendMode` | `GlobalCompositeOperation` | `"source-over"` | Canvas blend mode (`"multiply"`, `"screen"`, `"overlay"`, etc.). |
 | `visible` | `boolean` | `true` | Layer visibility. |
 | `locked` | `boolean` | `false` | Prevents dragging/resizing on canvas. |
-| `deletable` | `boolean` | `true` | Set `false` for ERP-protected branding layers. |
-| `editable` | `boolean` | `true` | Set `false` to prevent user editing. |
-| `selectable` | `boolean` | `true` | Set `false` to make click-through. |
-| `isTemplate` | `boolean` | `false` | Enables variable injection & bulk CSV mapping. |
-| `templateId` | `string` | — | Variable key (e.g. `"student_name"`, `"photo_url"`). |
+| `deletable` | `boolean` | `true` | Set `false` to protect mandatory ERP branding layers. |
+| `editable` | `boolean` | `true` | Set `false` to lock text/content editing. |
+| `selectable` | `boolean` | `true` | Set `false` to prevent canvas selection. |
+| `isTemplate` | `boolean` | `false` | Marks layer as a dynamic template variable. |
+| `templateId` | `string` | Optional | Variable key matched by CSV columns or `INJECT_TEMPLATE_VALUES` (e.g. `"student_name"`). |
 
 ---
 
-## 1. Text Layer (`type: "text"`)
-
-Supports Google Fonts, per-word styling (`wordStyles`), and single-line or wrapped paragraphs.
+## Text Layer (`"text"`)
 
 ```json
 {
@@ -39,9 +38,9 @@ Supports Google Fonts, per-word styling (`wordStyles`), and single-line or wrapp
   "name": "Main Heading",
   "type": "text",
   "anchor": "top-left",
-  "x": 100,
+  "x": 80,
   "y": 120,
-  "width": 880,
+  "width": 920,
   "autoWidth": false,
   "text": "CERTIFICATE OF MERIT",
   "fontSize": 64,
@@ -53,29 +52,31 @@ Supports Google Fonts, per-word styling (`wordStyles`), and single-line or wrapp
   "letterSpacing": 2,
   "lineHeight": 1.2,
   "color": "#1E293B",
+  "stroke": "#0F172A",
+  "strokeWidth": 0,
   "wordStyles": {
-    "2": { "color": "#7C3AED", "fontWeight": "800" }
+    "2": { "color": "#7C3AED", "fontStyle": "italic" }
   }
 }
 ```
 
-- `autoWidth`: `true` (default) = single line auto-measured; `false` = wraps inside `width`.
-- `wordStyles`: Optional map keyed by 0-based non-whitespace word index (`{ fontFamily, fontSize, fontWeight, fontStyle, textDecoration, color }`).
+- `autoWidth`: Set `false` for fixed-width wrapped text boxes; omit or `true` for auto-fit single-line text.
+- `wordStyles`: Optional per-word styling object keyed by 0-based non-whitespace word index (`{ fontFamily, fontSize, fontWeight, fontStyle, textDecoration, color }`).
 
 ---
 
-## 2. FontAwesome Icon Layer (`type: "icon"`)
+## FontAwesome Icon Layer (`"icon"`)
 
-Use standard **FontAwesome** icon names—no custom SVG markup needed.
+Use standard FontAwesome names in `iconName`—no custom SVG markup needed:
 
 ```json
 {
-  "id": "icon-phone",
+  "id": "phone-icon",
   "name": "Phone Icon",
   "type": "icon",
   "anchor": "top-left",
   "iconName": "fa-solid fa-phone",
-  "x": 120,
+  "x": 100,
   "y": 900,
   "width": 48,
   "height": 48,
@@ -84,20 +85,22 @@ Use standard **FontAwesome** icon names—no custom SVG markup needed.
 }
 ```
 
-Accepted `iconName` formats:
-- `"fa-solid fa-phone"`, `"fa-regular fa-heart"`, `"fa-brands fa-instagram"`
-- Short form: `"fa-phone"` or `"phone"` (automatically resolves solid → regular → brands).
+Supported `iconName` formats:
+- `"fa-solid fa-phone"` / `"fas fa-phone"`
+- `"fa-regular fa-heart"` / `"far fa-heart"`
+- `"fa-brands fa-instagram"` / `"fab fa-instagram"`
+- Short name `"fa-phone"` or `"phone"` (resolves Solid → Regular → Brands)
 
 ---
 
-## 3. SVG Path Layer (`type: "path"`)
+## SVG Path Layer (`"path"`)
 
-Render any custom vector shape, wave, divider, or crest using an SVG `d` path string.
+Render arbitrary vector paths (waves, crests, logos, dividers):
 
 ```json
 {
   "id": "wave-1",
-  "name": "Header Curve",
+  "name": "Header Wave",
   "type": "path",
   "anchor": "top-left",
   "x": 0,
@@ -105,20 +108,20 @@ Render any custom vector shape, wave, divider, or crest using an SVG `d` path st
   "width": 1080,
   "height": 260,
   "viewBox": [0, 0, 1080, 260],
-  "data": "M 0 0 L 1080 0 L 1080 180 C 780 280 300 100 0 220 Z",
+  "data": "M 0 0 L 1080 0 L 1080 180 C 720 280 360 100 0 220 Z",
   "fill": "#7C3AED",
-  "stroke": "#5B21B6",
+  "stroke": "#4C1D95",
   "strokeWidth": 0
 }
 ```
 
 ---
 
-## 4. Image Layer (`type: "image"`)
+## Image Layer (`"image"`)
 
 ```json
 {
-  "id": "avatar-1",
+  "id": "photo-1",
   "name": "Student Photo",
   "type": "image",
   "anchor": "top-left",
@@ -136,43 +139,42 @@ Render any custom vector shape, wave, divider, or crest using an SVG `d` path st
 }
 ```
 
-- `cornerRadii`: Optional 4-corner array `[topLeft, topRight, bottomRight, bottomLeft]`.
+- `cornerRadii`: Optional 4-corner tuple `[topLeft, topRight, bottomRight, bottomLeft]`.
 
 ---
 
-## 5. Geometric Shapes (`rect`, `circle`, `line`, `star`, `polygon`, `badge`)
+## Shape Layers (`"rect"`, `"circle"`, `"star"`, `"polygon"`, `"line"`, `"badge"`)
 
-- **`rect`**: Supports `fill`, `stroke`, `strokeWidth`, `cornerRadius` or `cornerRadii: [tl, tr, br, bl]`, `dash`, `shadow*`.
-- **`circle`**: Rendered with radius `Math.min(width, height) / 2`. Note: `circle`, `star`, and regular `polygon` always position their top-left at `(x, y)` regardless of `anchor`.
-- **`star`**: Supports `numPoints` (default `5`), `innerRadius`, `outerRadius`.
-- **`polygon`**: Supports `sides` (`3` triangle, `5` pentagon, `6` hexagon, `8` octagon) OR `shapeVariant`: `"arrow" | "heart" | "cross"`.
-- **`line`**: Supports `points: [x1, y1, x2, y2]`, `stroke`, `strokeWidth`, `dash`.
-- **`badge`**: Pill/ribbon badge with `fill`, `text`, `textColor`, `fontSize`.
+- **`"rect"`**: `fill`, `stroke`, `strokeWidth`, `cornerRadius` or `cornerRadii: [tl, tr, br, bl]`, `dash`.
+- **`"circle"`**: `fill`, `stroke`, `strokeWidth` *(note: Konva renders from center, store `(x, y)` is always top-left)*.
+- **`"star"`**: `numPoints` (default `5`), `innerRadius`, `outerRadius`, `fill`, `stroke`, `strokeWidth`.
+- **`"polygon"`**: `sides` (`3` = triangle, `5` = pentagon, `6` = hexagon, `8` = octagon), OR `shapeVariant` (`"triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "arrow" | "heart" | "cross"`).
+- **`"line"`**: `points: [x1, y1, x2, y2]`, `stroke`, `strokeWidth`, `dash`.
+- **`"badge"`**: `fill`, `stroke`, `strokeWidth`, `text`, `textColor`, `fontSize`.
 
 ---
 
-## 6. Group Layer (`type: "group"`)
+## Group Layer (`"group"`)
 
-Acts like a **Photoshop Smart Object**: scaling, rotating, moving, or changing opacity on the group transforms all child layers together in real time while preserving crisp vector/text exports.
+Groups act like Photoshop **Smart Objects**: scaling, rotating, moving, or changing opacity on the group affects all children proportionally while keeping vector & text crisp on export. Groups can also contain nested groups.
 
 ```json
 {
-  "id": "grp-1",
+  "id": "group-1",
   "name": "Header Group",
   "type": "group",
   "anchor": "center",
   "x": 540,
   "y": 150,
-  "originX": 340,
-  "originY": 100,
-  "width": 400,
-  "height": 100,
+  "originX": 140,
+  "originY": 80,
+  "width": 800,
+  "height": 140,
   "scaleX": 1,
   "scaleY": 1,
   "layerIds": ["child-1", "child-2"]
 }
 ```
 
-- Every child in `layerIds` must also exist in `layers[]` **before** the `group` layer, with `"groupId": "grp-1"`.
-- `originX`, `originY` are the world top-left `(minX, minY)` of the children when grouped.
-- `x = originX + width / 2`, `y = originY + height / 2` when `anchor === "center"`.
+- Child layers must appear in `layers[]` with `"groupId": "group-1"`.
+- `originX` / `originY` is the world top-left of the group at creation; children are rendered inside the group at `(child.x - originX, child.y - originY)`.
