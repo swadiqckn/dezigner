@@ -1,0 +1,88 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+const STORAGE_KEY = 'dezigner-theme';
+const THEME_CHANGE_EVENT = 'dezigner-theme-change';
+
+function resolveIsDark(mode: ThemeMode): boolean {
+  if (mode === 'dark') return true;
+  if (mode === 'light') return false;
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+export function applyThemeMode(mode: ThemeMode) {
+  if (typeof document === 'undefined') return;
+  const isDark = resolveIsDark(mode);
+  const root = document.documentElement;
+  root.classList.toggle('dark', isDark);
+  root.dataset.theme = isDark ? 'dark' : 'light';
+  root.style.colorScheme = isDark ? 'dark' : 'light';
+}
+
+export function getStoredThemeMode(): ThemeMode {
+  if (typeof window === 'undefined') return 'system';
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+  return 'system';
+}
+
+export function setStoredThemeMode(mode: ThemeMode) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEY, mode);
+  applyThemeMode(mode);
+  window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: mode }));
+}
+
+export function useThemeMode() {
+  const [mode, setMode] = useState<ThemeMode>('system');
+
+  useEffect(() => {
+    setMode(getStoredThemeMode());
+    const handleCustom = (e: Event) => {
+      const next = (e as CustomEvent<ThemeMode>).detail;
+      if (next) setMode(next);
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, handleCustom);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, handleCustom);
+  }, []);
+
+  const cycleMode = () => {
+    const order: ThemeMode[] = ['system', 'light', 'dark'];
+    const next = order[(order.indexOf(mode) + 1) % order.length];
+    setStoredThemeMode(next);
+    setMode(next);
+  };
+
+  return { mode, setMode: setStoredThemeMode, cycleMode };
+}
+
+export default function ThemeAndPwaProvider() {
+  useEffect(() => {
+    const sync = () => applyThemeMode(getStoredThemeMode());
+    sync();
+
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemChange = () => {
+      if (getStoredThemeMode() === 'system') {
+        applyThemeMode('system');
+      }
+    };
+    mq.addEventListener?.('change', handleSystemChange);
+    window.addEventListener(THEME_CHANGE_EVENT, sync);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    return () => {
+      mq.removeEventListener?.('change', handleSystemChange);
+      window.removeEventListener(THEME_CHANGE_EVENT, sync);
+    };
+  }, []);
+
+  return null;
+}

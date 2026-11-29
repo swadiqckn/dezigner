@@ -5,6 +5,7 @@ import { useEditorStore } from '@/store/useEditorStore';
 import { CANVAS_PRESETS } from '@/constants/canvasPresets';
 import { saveProjectToCache } from '@/utils/projectCache';
 import CreateNewModal from './modals/CreateNewModal';
+import { useThemeMode } from '@/components/ThemeAndPwaProvider';
 import {
   Undo2,
   Redo2,
@@ -22,6 +23,9 @@ import {
   Braces,
   Check,
   FilePlus2,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 
 export default function EditorHeader() {
@@ -55,6 +59,10 @@ export default function EditorHeader() {
   const [customH, setCustomH] = useState(height);
   const [justSaved, setJustSaved] = useState(false);
   const [isCreateNewOpen, setIsCreateNewOpen] = useState(false);
+  const { mode: themeMode, cycleMode: cycleThemeMode } = useThemeMode();
+  const ThemeIcon = themeMode === 'dark' ? Moon : themeMode === 'light' ? Sun : Monitor;
+  const themeLabel =
+    themeMode === 'system' ? 'Theme: System (Auto)' : themeMode === 'dark' ? 'Theme: Dark' : 'Theme: Light';
   const workFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSaveToCache = async () => {
@@ -335,6 +343,15 @@ export default function EditorHeader() {
           <span>ERP Integration</span>
         </button>
 
+        {/* Desktop Theme Switcher (System / Light / Dark) */}
+        <button
+          onClick={cycleThemeMode}
+          className="hidden md:flex items-center gap-1 p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
+          title={`${themeLabel} — click to switch`}
+        >
+          <ThemeIcon className="w-4 h-4" />
+        </button>
+
         {/* Desktop Shortcuts */}
         <button
           onClick={() => setIsShortcutsModalOpen(true)}
@@ -424,6 +441,16 @@ export default function EditorHeader() {
               >
                 <Building2 className="w-4 h-4 text-indigo-600" />
                 <span>ERP Connect Hub</span>
+              </button>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  cycleThemeMode();
+                }}
+                className="w-full text-left p-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+              >
+                <ThemeIcon className="w-4 h-4 text-purple-600" />
+                <span>{themeLabel}</span>
               </button>
               <button
                 onClick={() => {
