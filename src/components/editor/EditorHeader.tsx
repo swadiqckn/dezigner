@@ -375,34 +375,6 @@ export default function EditorHeader() {
           <span>ERP Integration</span>
         </button>
 
-        {/* Desktop Theme Switcher (System / Light / Dark) */}
-        <button
-          onClick={cycleThemeMode}
-          className="hidden md:flex items-center gap-1 p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
-          title={`${themeLabel} — click to switch`}
-        >
-          <ThemeIcon className="w-4 h-4" />
-        </button>
-
-        {/* Desktop Shortcuts */}
-        <button
-          onClick={() => setIsShortcutsModalOpen(true)}
-          className="hidden md:block p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
-          title="Keyboard Shortcuts"
-        >
-          <Keyboard className="w-4 h-4" />
-        </button>
-
-        {/* Desktop Bulk Generate Button */}
-        <button
-          onClick={() => setIsBulkModalOpen(true)}
-          className="hidden md:flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 rounded-xl text-xs font-bold transition-colors"
-          title="Template Variables & Bulk Poster Generator"
-        >
-          <Braces className="w-4 h-4 text-indigo-600" />
-          <span>Bulk</span>
-        </button>
-
         {/* Desktop Preview */}
         <button
           onClick={() => setIsPreviewModalOpen(true)}

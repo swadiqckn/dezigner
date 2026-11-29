@@ -19,7 +19,7 @@ import {
 type DesktopRailTab = 'transform' | 'paint' | 'text' | 'template';
 
 export default function PropertiesPanel() {
-  const { layers, selectedLayerIds, updateLayer, clearSelection } = useEditorStore();
+  const { layers, selectedLayerIds, updateLayer, clearSelection, setIsBulkModalOpen } = useEditorStore();
   const [activeRail, setActiveRail] = useState<DesktopRailTab>('transform');
   const [isDrawerOpen, setIsDrawerOpen] = useState(true);
 
@@ -71,6 +71,18 @@ export default function PropertiesPanel() {
               <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-1 h-6 bg-purple-600 rounded-l-md" />
             )}
           </button>
+
+          <div className="mt-auto pt-2 border-t border-slate-200 flex flex-col items-center w-full">
+            <button
+              type="button"
+              onClick={() => setIsBulkModalOpen(true)}
+              title="Bulk Editor & Template Variables"
+              aria-label="Bulk Editor & Template Variables"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-indigo-600 hover:bg-indigo-50 transition-colors"
+            >
+              <Braces className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -171,6 +183,18 @@ export default function PropertiesPanel() {
             </button>
           );
         })}
+
+        <div className="mt-auto pt-2 border-t border-slate-200 flex flex-col items-center w-full">
+          <button
+            type="button"
+            onClick={() => setIsBulkModalOpen(true)}
+            title="Bulk Editor & Template Variables"
+            aria-label="Bulk Editor & Template Variables"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-indigo-600 hover:bg-indigo-50 transition-colors"
+          >
+            <Braces className="w-5 h-5" />
+          </button>
+        </div>
       </div>
     </div>
   );

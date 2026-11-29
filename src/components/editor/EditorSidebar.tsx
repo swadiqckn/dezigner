@@ -7,6 +7,7 @@ import TextPanel from './sidebar-panels/TextPanel';
 import UploadsPanel from './sidebar-panels/UploadsPanel';
 import BackgroundPanel from './sidebar-panels/BackgroundPanel';
 import LayersPanel from './sidebar-panels/LayersPanel';
+import { useThemeMode } from '@/components/ThemeAndPwaProvider';
 import {
   Shapes,
   Type,
@@ -14,6 +15,10 @@ import {
   Palette,
   Layers,
   ChevronLeft,
+  Keyboard,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
 
 interface TabItem {
@@ -32,8 +37,12 @@ export const SIDEBAR_TABS: TabItem[] = [
 ];
 
 export default function EditorSidebar() {
-  const { activeTab, setActiveTab } = useEditorStore();
+  const { activeTab, setActiveTab, setIsShortcutsModalOpen } = useEditorStore();
   const [isDrawerOpen, setIsDrawerOpen] = useState(true);
+  const { mode: themeMode, cycleMode: cycleThemeMode } = useThemeMode();
+  const ThemeIcon = themeMode === 'dark' ? Moon : themeMode === 'light' ? Sun : Monitor;
+  const themeLabel =
+    themeMode === 'system' ? 'Theme: System (Auto)' : themeMode === 'dark' ? 'Theme: Dark' : 'Theme: Light';
 
   const handleTabClick = (tabId: SidebarTab) => {
     if (activeTab === tabId && isDrawerOpen) {
@@ -78,6 +87,28 @@ export default function EditorSidebar() {
             </button>
           );
         })}
+
+        {/* Bottom Utility Icons: Theme Mode & Keyboard Shortcuts */}
+        <div className="mt-auto pt-2 border-t border-slate-200 flex flex-col items-center space-y-2 w-full">
+          <button
+            type="button"
+            onClick={cycleThemeMode}
+            title={`${themeLabel} — click to switch`}
+            aria-label={themeLabel}
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+          >
+            <ThemeIcon className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsShortcutsModalOpen(true)}
+            title="Keyboard Shortcuts"
+            aria-label="Keyboard Shortcuts"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+          >
+            <Keyboard className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       {/* Expanded Sidebar Panel Drawer */}
