@@ -65,13 +65,29 @@ function getFillPatternProps(
   boxH: number,
   centered = false,
   offsetX = 0,
-  offsetY = 0
+  offsetY = 0,
+  procedural = false,
+  patternScale = 1
 ) {
   if (!patternImg || !patternImg.naturalWidth || !patternImg.naturalHeight) {
     return {};
   }
   const safeW = Math.max(1, boxW);
   const safeH = Math.max(1, boxH);
+
+  if (procedural) {
+    const scale = Math.max(0.05, patternScale || 1);
+    return {
+      fillPriority: 'pattern' as const,
+      fillPatternImage: patternImg,
+      fillPatternRepeat: 'repeat' as const,
+      fillPatternScaleX: scale,
+      fillPatternScaleY: scale,
+      fillPatternX: centered ? -safeW / 2 + offsetX : offsetX,
+      fillPatternY: centered ? -safeH / 2 + offsetY : offsetY,
+    };
+  }
+
   const scale = Math.max(
     safeW / patternImg.naturalWidth,
     safeH / patternImg.naturalHeight
@@ -89,6 +105,47 @@ function getFillPatternProps(
     fillPatternScaleY: scale,
     fillPatternX: x + offsetX,
     fillPatternY: y + offsetY,
+  };
+}
+
+function getFillGradientProps(
+  gradient: CanvasLayer['fillGradient'],
+  boxW: number,
+  boxH: number,
+  centered = false
+) {
+  if (!gradient || !gradient.stops || gradient.stops.length < 2) return {};
+  const w = Math.max(1, boxW);
+  const h = Math.max(1, boxH);
+  const cx = centered ? 0 : w / 2;
+  const cy = centered ? 0 : h / 2;
+
+  const stops: Array<number | string> = [];
+  gradient.stops.forEach((s) => {
+    stops.push(Math.max(0, Math.min(1, s.offset)), s.color);
+  });
+
+  if (gradient.type === 'radial') {
+    const r = Math.max(w, h) / 2;
+    return {
+      fillPriority: 'radial-gradient' as const,
+      fillRadialGradientStartPoint: { x: cx, y: cy },
+      fillRadialGradientEndPoint: { x: cx, y: cy },
+      fillRadialGradientStartRadius: 0,
+      fillRadialGradientEndRadius: r,
+      fillRadialGradientColorStops: stops,
+    };
+  }
+
+  const rad = ((gradient.angle ?? 135) * Math.PI) / 180;
+  const dx = Math.cos(rad) * (w / 2);
+  const dy = Math.sin(rad) * (h / 2);
+
+  return {
+    fillPriority: 'linear-gradient' as const,
+    fillLinearGradientStartPoint: { x: cx - dx, y: cy - dy },
+    fillLinearGradientEndPoint: { x: cx + dx, y: cy + dy },
+    fillLinearGradientColorStops: stops,
   };
 }
 
@@ -266,7 +323,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             scaleX={layer.scaleX ?? 1}
             scaleY={layer.scaleY ?? 1}
             fill={(layer as ShapeLayer).fill}
-            {...getFillPatternProps(patternImg, layer.width, layer.height || layer.width)}
+            {...getFillGradientProps(layer.fillGradient, layer.width, layer.height || layer.width)}
+            {...getFillPatternProps(patternImg, layer.width, layer.height || layer.width, false, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={(layer as ShapeLayer).stroke}
             strokeWidth={(layer as ShapeLayer).strokeWidth || 0}
             cornerRadius={(layer as ShapeLayer).cornerRadii || (layer as ShapeLayer).cornerRadius || 0}
@@ -301,7 +359,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             y={layer.y + radius}
             radius={radius}
             fill={(layer as ShapeLayer).fill}
-            {...getFillPatternProps(patternImg, radius * 2, radius * 2, true)}
+            {...getFillGradientProps(layer.fillGradient, radius * 2, radius * 2, true)}
+            {...getFillPatternProps(patternImg, radius * 2, radius * 2, true, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={(layer as ShapeLayer).stroke}
             strokeWidth={(layer as ShapeLayer).strokeWidth || 0}
             rotation={layer.rotation || 0}
@@ -334,7 +393,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             innerRadius={innerRad}
             outerRadius={outerRad}
             fill={shape.fill}
-            {...getFillPatternProps(patternImg, outerRad * 2, outerRad * 2, true)}
+            {...getFillGradientProps(layer.fillGradient, outerRad * 2, outerRad * 2, true)}
+            {...getFillPatternProps(patternImg, outerRad * 2, outerRad * 2, true, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={shape.stroke}
             strokeWidth={shape.strokeWidth || 0}
             rotation={layer.rotation || 0}
@@ -371,7 +431,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               scaleX={(layer.width / 100) * (layer.scaleX ?? 1)}
               scaleY={(h / 100) * (layer.scaleY ?? 1)}
               fill={shape.fill}
-              {...getFillPatternProps(patternImg, 100, 100)}
+              {...getFillGradientProps(layer.fillGradient, 100, 100)}
+              {...getFillPatternProps(patternImg, 100, 100, false, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
               stroke={shape.stroke}
               strokeWidth={shape.strokeWidth || 0}
               rotation={layer.rotation || 0}
@@ -398,7 +459,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             sides={shape.sides || 3}
             radius={radius}
             fill={shape.fill}
-            {...getFillPatternProps(patternImg, radius * 2, radius * 2, true)}
+            {...getFillGradientProps(layer.fillGradient, radius * 2, radius * 2, true)}
+            {...getFillPatternProps(patternImg, radius * 2, radius * 2, true, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={shape.stroke}
             strokeWidth={shape.strokeWidth || 0}
             rotation={layer.rotation || 0}
@@ -499,7 +561,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               scaleX={scaleXFactor}
               scaleY={scaleYFactor}
               fill={p.fill}
-              {...getFillPatternProps(patternImg, vbW, vbH, false, vbMinX, vbMinY)}
+              {...getFillGradientProps(layer.fillGradient, vbW, vbH)}
+              {...getFillPatternProps(patternImg, vbW, vbH, false, vbMinX, vbMinY, layer.fillPatternProcedural, layer.fillPatternScale)}
               stroke={p.stroke}
               strokeWidth={p.strokeWidth || 0}
               dash={p.dash}
@@ -540,7 +603,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               width={layer.width}
               height={layer.height}
               fill={badge.fill}
-              {...getFillPatternProps(patternImg, layer.width, layer.height || 50)}
+              {...getFillGradientProps(layer.fillGradient, layer.width, layer.height || 50)}
+              {...getFillPatternProps(patternImg, layer.width, layer.height || 50, false, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
               stroke={badge.stroke}
               strokeWidth={badge.strokeWidth || 0}
               cornerRadius={16}
@@ -882,7 +946,8 @@ const RenderTextLayer = React.forwardRef<
             textDecoration={w.textDecoration}
             letterSpacing={letterSpacing}
             fill={w.fill}
-            {...getFillPatternProps(patternImg, textWidth, textHeight, false, -w.x, -w.y)}
+            {...getFillGradientProps(layer.fillGradient, textWidth, textHeight)}
+            {...getFillPatternProps(patternImg, textWidth, textHeight, false, -w.x, -w.y, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={layer.stroke}
             strokeWidth={layer.strokeWidth || 0}
             shadowColor={layer.shadowColor}
@@ -919,7 +984,8 @@ const RenderTextLayer = React.forwardRef<
       letterSpacing={layer.letterSpacing || 0}
       lineHeight={layer.lineHeight || 1.2}
       fill={layer.color}
-      {...getFillPatternProps(patternImg, layer.width || 300, layer.height || layer.fontSize * 1.3)}
+      {...getFillGradientProps(layer.fillGradient, layer.width || 300, layer.height || layer.fontSize * 1.3)}
+      {...getFillPatternProps(patternImg, layer.width || 300, layer.height || layer.fontSize * 1.3, false, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
       stroke={layer.stroke}
       strokeWidth={layer.strokeWidth || 0}
       rotation={layer.rotation || 0}

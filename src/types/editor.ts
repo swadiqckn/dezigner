@@ -38,6 +38,13 @@ export interface BaseLayer {
   opacity?: number; // 0 to 1
   blendMode?: GlobalCompositeOperation;
   fillPatternSrc?: string; // Optional SVG/image data URL used as pattern fill for shapes, paths, icons, and text
+  fillPatternProcedural?: boolean; // When true, tiles seamlessly ('repeat') with fillPatternScale
+  fillPatternScale?: number; // Scale multiplier for procedural/tiled textures (default 1)
+  fillGradient?: {
+    type: 'linear' | 'radial';
+    angle: number;
+    stops: Array<{ offset: number; color: string }>;
+  };
   visible?: boolean;
   locked?: boolean; // UX restriction: cannot drag or resize
   deletable?: boolean; // Cannot delete if false (ERP protection)

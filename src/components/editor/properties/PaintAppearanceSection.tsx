@@ -1,11 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CanvasLayer, TextLayer, ShapeLayer, ImageLayer, IconLayer, PathLayer, BadgeLayer } from '@/types/editor';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useGenerativeStore } from '@/modules/generative-background/store/useGenerativeStore';
 import ColorPickerSection from './ColorPickerSection';
-import { RotateCcw, Wand2, X } from 'lucide-react';
+import { ChevronDown, RotateCcw, Wand2, X } from 'lucide-react';
 
 interface PaintAppearanceSectionProps {
   layer: CanvasLayer;
@@ -56,9 +56,141 @@ function ToggleSwitch({
   );
 }
 
+function BlendModeSelect({
+  value,
+  onChange,
+}: {
+  value: GlobalCompositeOperation;
+  onChange: (next: GlobalCompositeOperation) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const initialValueRef = useRef<GlobalCompositeOperation>(value);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  const currentIndex = Math.max(
+    0,
+    BLEND_MODES.findIndex((m) => m.value === value)
+  );
+  const currentLabel = BLEND_MODES[currentIndex]?.label || 'Normal';
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    return () => window.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !listRef.current) return;
+    const activeEl = listRef.current.querySelector(`[data-blend="${value}"]`) as HTMLElement | null;
+    if (activeEl) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isOpen, value]);
+
+  const handleOpenToggle = () => {
+    if (!isOpen) {
+      initialValueRef.current = value;
+      setIsOpen(true);
+    } else {
+      setIsOpen(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen) {
+        initialValueRef.current = value;
+      }
+      const delta = e.key === 'ArrowDown' ? 1 : -1;
+      const nextIdx = (currentIndex + delta + BLEND_MODES.length) % BLEND_MODES.length;
+      onChange(BLEND_MODES[nextIdx].value);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (isOpen) {
+        setIsOpen(false);
+      } else {
+        initialValueRef.current = value;
+        setIsOpen(true);
+      }
+    } else if (e.key === 'Escape' && isOpen) {
+      e.preventDefault();
+      onChange(initialValueRef.current);
+      setIsOpen(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative w-full max-w-[140px]">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={handleOpenToggle}
+        onKeyDown={handleKeyDown}
+        className="w-full px-2.5 py-1 text-xs font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-purple-500 flex items-center justify-between gap-1.5"
+      >
+        <span className="truncate">{currentLabel}</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <div
+          ref={listRef}
+          role="listbox"
+          className="absolute right-0 top-full mt-1 w-44 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1"
+        >
+          {BLEND_MODES.map((m) => {
+            const isSelected = m.value === value;
+            return (
+              <button
+                key={m.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                data-blend={m.value}
+                onMouseEnter={() => onChange(m.value)}
+                onClick={() => {
+                  onChange(m.value);
+                  setIsOpen(false);
+                }}
+                className={`w-full text-left px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  isSelected
+                    ? 'bg-purple-600 text-white'
+                    : 'text-slate-700 hover:bg-purple-50 hover:text-purple-700'
+                }`}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PaintAppearanceSection({ layer, onChange }: PaintAppearanceSectionProps) {
   const { background, setIsGenerativeStudioOpen } = useEditorStore();
   const createdBackgrounds = useGenerativeStore((s) => s.createdBackgrounds);
+
+  const [fillTab, setFillTab] = React.useState<'solid' | 'gradient' | 'texture'>(() => {
+    if (layer.fillPatternSrc) return 'texture';
+    if (layer.fillGradient) return 'gradient';
+    return 'solid';
+  });
+
+  React.useEffect(() => {
+    if (layer.fillPatternSrc) setFillTab('texture');
+    else if (layer.fillGradient) setFillTab('gradient');
+    else setFillTab('solid');
+  }, [layer.id, layer.fillPatternSrc, layer.fillGradient]);
 
   const hasFill =
     layer.type === 'text' ||
@@ -79,13 +211,25 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
 
   const handleFillChange = (color: string) => {
     if (layer.type === 'text') {
-      onChange({ color, fillPatternSrc: undefined } as Partial<TextLayer>);
+      onChange({ color, fillPatternSrc: undefined, fillGradient: undefined } as Partial<TextLayer>);
     } else if (layer.type === 'icon') {
-      onChange({ fill: color, stroke: color, fillPatternSrc: undefined } as Partial<IconLayer>);
+      onChange({ fill: color, stroke: color, fillPatternSrc: undefined, fillGradient: undefined } as Partial<IconLayer>);
     } else {
-      onChange({ fill: color, fillPatternSrc: undefined } as Partial<ShapeLayer>);
+      onChange({ fill: color, fillPatternSrc: undefined, fillGradient: undefined } as Partial<ShapeLayer>);
     }
   };
+
+  const activeGradient = layer.fillGradient || {
+    type: 'linear' as const,
+    angle: 135,
+    stops: [
+      { offset: 0, color: '#7C3AED' },
+      { offset: 1, color: '#EC4899' },
+    ],
+  };
+
+  const isProcedural = Boolean(layer.fillPatternProcedural);
+  const patternScale = layer.fillPatternScale ?? 0.5;
 
   const availableBackgroundFills = React.useMemo(() => {
     const items: Array<{ id: string; name: string; dataUrl: string }> = [];
@@ -165,17 +309,10 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
             Blend Mode
           </span>
           <div className="flex items-center gap-1 flex-1 justify-end">
-            <select
+            <BlendModeSelect
               value={blendMode}
-              onChange={(e) => onChange({ blendMode: e.target.value as GlobalCompositeOperation })}
-              className="w-full max-w-[140px] px-2.5 py-1 text-xs font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-purple-500"
-            >
-              {BLEND_MODES.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => onChange({ blendMode: next })}
+            />
             <button
               type="button"
               onClick={() => onChange({ blendMode: 'source-over' })}
@@ -188,77 +325,275 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
         </div>
       </div>
 
-      {/* 2. Fill Color & Created Background Fills */}
+      {/* 2. Fill Method Tabs: Solid | Gradient | Texture */}
       {hasFill && (
         <div className="space-y-3">
-          <ColorPickerSection
-            label={layer.type === 'text' ? 'Text Fill Color' : layer.type === 'icon' ? 'Icon Color' : 'Fill Color'}
-            value={fillValue}
-            onChange={handleFillChange}
-            allowTransparent={layer.type !== 'text' && layer.type !== 'icon'}
-            defaultValue={layer.type === 'text' ? '#0F172A' : '#39216C'}
-          />
+          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+            {(['solid', 'gradient', 'texture'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => {
+                  setFillTab(tab);
+                  if (tab === 'solid') {
+                    onChange({ fillPatternSrc: undefined, fillGradient: undefined });
+                  } else if (tab === 'gradient' && !layer.fillGradient) {
+                    onChange({ fillPatternSrc: undefined, fillGradient: activeGradient });
+                  }
+                }}
+                className={`py-1 rounded-lg text-[11px] font-bold capitalize transition-all ${
+                  fillTab === tab
+                    ? 'bg-white text-purple-700 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
 
-          <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-                Created Background Fill
-              </span>
-              <div className="flex items-center gap-1">
-                {layer.fillPatternSrc && (
-                  <button
-                    type="button"
-                    onClick={() => onChange({ fillPatternSrc: undefined })}
-                    className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-500 hover:text-red-600 px-1.5 py-0.5 rounded bg-white border border-slate-200"
-                    title="Clear background fill"
-                  >
-                    <X className="w-2.5 h-2.5" />
-                    <span>Clear</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsGenerativeStudioOpen(true)}
-                  className="flex items-center gap-1 text-[10px] font-bold text-purple-700 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-2 py-0.5 rounded-md border border-purple-200 transition-colors"
-                >
-                  <Wand2 className="w-2.5 h-2.5" />
-                  <span>Generate</span>
-                </button>
-              </div>
-            </div>
+          {/* TAB 1: SOLID */}
+          {fillTab === 'solid' && (
+            <ColorPickerSection
+              label={layer.type === 'text' ? 'Text Fill Color' : layer.type === 'icon' ? 'Icon Color' : 'Fill Color'}
+              value={fillValue}
+              onChange={handleFillChange}
+              allowTransparent={layer.type !== 'text' && layer.type !== 'icon'}
+              defaultValue={layer.type === 'text' ? '#0F172A' : '#39216C'}
+            />
+          )}
 
-            {availableBackgroundFills.length > 0 ? (
-              <div className="grid grid-cols-4 gap-1.5">
-                {availableBackgroundFills.map((item) => {
-                  const isActive = layer.fillPatternSrc === item.dataUrl;
-                  return (
+          {/* TAB 2: GRADIENT */}
+          {fillTab === 'gradient' && (
+            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                  Gradient Fill
+                </span>
+                <div className="flex items-center gap-1">
+                  {(['linear', 'radial'] as const).map((gType) => (
                     <button
-                      key={item.id}
+                      key={gType}
                       type="button"
-                      onClick={() => onChange({ fillPatternSrc: item.dataUrl })}
-                      title={`Use ${item.name} as fill`}
-                      className={`relative h-10 rounded-lg overflow-hidden border-2 transition-all bg-white ${
-                        isActive
-                          ? 'border-purple-600 ring-2 ring-purple-300'
-                          : 'border-slate-200 hover:border-purple-400'
+                      onClick={() =>
+                        onChange({
+                          fillPatternSrc: undefined,
+                          fillGradient: { ...activeGradient, type: gType },
+                        })
+                      }
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold capitalize border ${
+                        activeGradient.type === gType
+                          ? 'bg-purple-600 text-white border-purple-600'
+                          : 'bg-white text-slate-600 border-slate-200'
                       }`}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.dataUrl}
-                        alt={item.name}
-                        className="w-full h-full object-cover block"
-                      />
+                      {gType}
                     </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Start & End Colors */}
+              <div className="grid grid-cols-2 gap-2">
+                {[0, 1].map((idx) => {
+                  const stop = activeGradient.stops[idx] || { offset: idx, color: '#7C3AED' };
+                  return (
+                    <div key={idx} className="bg-white border border-slate-200 rounded-lg p-1.5 flex items-center gap-1.5">
+                      <input
+                        type="color"
+                        value={stop.color}
+                        onChange={(e) => {
+                          const nextStops = [...activeGradient.stops];
+                          nextStops[idx] = { offset: idx, color: e.target.value.toUpperCase() };
+                          onChange({
+                            fillPatternSrc: undefined,
+                            fillGradient: { ...activeGradient, stops: nextStops },
+                          });
+                        }}
+                        className="w-6 h-6 rounded border border-slate-200 cursor-pointer p-0 bg-transparent shrink-0"
+                      />
+                      <span className="text-[10px] font-mono font-bold text-slate-700 truncate">
+                        {stop.color}
+                      </span>
+                    </div>
                   );
                 })}
               </div>
-            ) : (
-              <p className="text-[10px] text-slate-400">
-                Create a background in Generative Studio to use it as a fill here.
-              </p>
-            )}
-          </div>
+
+              {/* Angle Slider for Linear */}
+              {activeGradient.type === 'linear' && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                    <span>Angle</span>
+                    <span>{activeGradient.angle}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={360}
+                    value={activeGradient.angle}
+                    onChange={(e) =>
+                      onChange({
+                        fillPatternSrc: undefined,
+                        fillGradient: { ...activeGradient, angle: Number(e.target.value) },
+                      })
+                    }
+                    className="w-full accent-purple-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                  />
+                </div>
+              )}
+
+              {/* Quick Gradient Presets */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  ['#7C3AED', '#EC4899'],
+                  ['#2563EB', '#06B6D4'],
+                  ['#F59E0B', '#EF4444'],
+                  ['#10B981', '#0F766E'],
+                  ['#1E293B', '#475569'],
+                ].map(([c1, c2], idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        fillPatternSrc: undefined,
+                        fillGradient: {
+                          ...activeGradient,
+                          stops: [
+                            { offset: 0, color: c1 },
+                            { offset: 1, color: c2 },
+                          ],
+                        },
+                      })
+                    }
+                    className="w-7 h-7 rounded-lg border border-slate-300 hover:scale-105 transition-transform"
+                    style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}
+                    title={`${c1} → ${c2}`}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: TEXTURE / PROCEDURAL */}
+          {fillTab === 'texture' && (
+            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                  Texture Fill
+                </span>
+                <div className="flex items-center gap-1">
+                  {layer.fillPatternSrc && (
+                    <button
+                      type="button"
+                      onClick={() => onChange({ fillPatternSrc: undefined })}
+                      className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-500 hover:text-red-600 px-1.5 py-0.5 rounded bg-white border border-slate-200"
+                      title="Clear texture fill"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                      <span>Clear</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsGenerativeStudioOpen(true)}
+                    className="flex items-center gap-1 text-[10px] font-bold text-purple-700 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-2 py-0.5 rounded-md border border-purple-200 transition-colors"
+                  >
+                    <Wand2 className="w-2.5 h-2.5" />
+                    <span>Generate</span>
+                  </button>
+                </div>
+              </div>
+
+              {availableBackgroundFills.length > 0 ? (
+                <div className="grid grid-cols-4 gap-1.5">
+                  {availableBackgroundFills.map((item) => {
+                    const isActive = layer.fillPatternSrc === item.dataUrl;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() =>
+                          onChange({ fillPatternSrc: item.dataUrl, fillGradient: undefined })
+                        }
+                        title={`Use ${item.name} as texture`}
+                        className={`relative h-10 rounded-lg overflow-hidden border-2 transition-all bg-white ${
+                          isActive
+                            ? 'border-purple-600 ring-2 ring-purple-300'
+                            : 'border-slate-200 hover:border-purple-400'
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.dataUrl}
+                          alt={item.name}
+                          className="w-full h-full object-cover block"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-[10px] text-slate-400">
+                  Create a background in Generative Studio to use it as a texture fill here.
+                </p>
+              )}
+
+              {/* Procedural Toggle + Scaling */}
+              <div className="pt-2 border-t border-slate-200/70 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                    Procedural (Tile)
+                  </span>
+                  <ToggleSwitch
+                    checked={isProcedural}
+                    onChange={(next) =>
+                      onChange({
+                        fillPatternProcedural: next,
+                        fillPatternScale: next ? patternScale : 1,
+                      })
+                    }
+                    label="Toggle procedural tiling"
+                  />
+                </div>
+
+                {isProcedural && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-semibold text-slate-600">
+                        Texture Scale
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[11px] font-bold text-slate-800">
+                          {Math.round(patternScale * 100)}%
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onChange({ fillPatternScale: 0.5 })}
+                          title="Reset scale"
+                          className="p-0.5 text-slate-400 hover:text-purple-600 rounded"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={300}
+                      step={5}
+                      value={Math.round(patternScale * 100)}
+                      onChange={(e) =>
+                        onChange({ fillPatternScale: Number(e.target.value) / 100 })
+                      }
+                      className="w-full accent-purple-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
