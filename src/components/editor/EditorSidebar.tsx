@@ -19,6 +19,7 @@ import {
   Sun,
   Moon,
   Monitor,
+  Building2,
 } from 'lucide-react';
 
 interface TabItem {
@@ -37,7 +38,7 @@ export const SIDEBAR_TABS: TabItem[] = [
 ];
 
 export default function EditorSidebar() {
-  const { activeTab, setActiveTab, setIsShortcutsModalOpen } = useEditorStore();
+  const { activeTab, setActiveTab, setIsShortcutsModalOpen, setIsErpModalOpen } = useEditorStore();
   const [isDrawerOpen, setIsDrawerOpen] = useState(true);
   const { mode: themeMode, cycleMode: cycleThemeMode } = useThemeMode();
   const ThemeIcon = themeMode === 'dark' ? Moon : themeMode === 'light' ? Sun : Monitor;
@@ -107,6 +108,18 @@ export default function EditorSidebar() {
             className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
           >
             <Keyboard className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsErpModalOpen(true)}
+            title="ERP Integration"
+            aria-label="ERP Integration"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-indigo-600 hover:bg-indigo-50 transition-colors relative"
+          >
+            <Building2 className="w-5 h-5" />
+            <span className="absolute -top-0.5 -right-0.5 text-[7px] bg-indigo-600 text-white font-extrabold px-1 rounded-full leading-tight">
+              API
+            </span>
           </button>
         </div>
       </div>

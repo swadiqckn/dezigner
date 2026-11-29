@@ -365,16 +365,6 @@ export default function EditorHeader() {
           </button>
         </div>
 
-        {/* Desktop ERP Hub Button */}
-        <button
-          onClick={() => setIsErpModalOpen(true)}
-          className="hidden md:flex items-center gap-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-xl text-xs font-bold transition-colors"
-          title="ERP Layer Injection Architecture & Simulator"
-        >
-          <Building2 className="w-4 h-4 text-indigo-600" />
-          <span>ERP Integration</span>
-        </button>
-
         {/* Desktop Preview */}
         <button
           onClick={() => setIsPreviewModalOpen(true)}
