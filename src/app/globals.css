@@ -47,6 +47,11 @@ html.dark .bg-white {
   background-color: #1e293b !important;
 }
 
+html.dark .bg-white\/95,
+html.dark .bg-white\/90 {
+  background-color: rgba(30, 41, 59, 0.95) !important;
+}
+
 html.dark .bg-slate-50 {
   background-color: #0f172a !important;
 }
@@ -55,13 +60,35 @@ html.dark .bg-slate-100 {
   background-color: #1e293b !important;
 }
 
+html.dark .bg-slate-100\/90 {
+  background-color: #0b1120 !important;
+}
+
+html.dark .bg-slate-200 {
+  background-color: #111827 !important;
+}
+
 html.dark .bg-slate-200\/70 {
   background-color: rgba(51, 65, 85, 0.7) !important;
 }
 
 html.dark .border-slate-100,
-html.dark .border-slate-200 {
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300 {
   border-color: #334155 !important;
+}
+
+html.dark .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.18) !important;
+}
+
+html.dark .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.35) !important;
+}
+
+html.dark .text-indigo-700 {
+  color: #a5b4fc !important;
 }
 
 html.dark .text-slate-900,
