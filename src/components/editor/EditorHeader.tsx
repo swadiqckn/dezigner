@@ -26,6 +26,8 @@ import {
   Sun,
   Moon,
   Monitor,
+  ArrowLeft,
+  RotateCw,
 } from 'lucide-react';
 
 export default function EditorHeader() {
@@ -59,6 +61,15 @@ export default function EditorHeader() {
   const [customH, setCustomH] = useState(height);
   const [justSaved, setJustSaved] = useState(false);
   const [isCreateNewOpen, setIsCreateNewOpen] = useState(false);
+  const [isPwaMode, setIsPwaMode] = useState(false);
+
+  useEffect(() => {
+    const checkPwa = () =>
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
+      Boolean((window.navigator as any).standalone);
+    setIsPwaMode(checkPwa());
+  }, []);
   const { mode: themeMode, cycleMode: cycleThemeMode } = useThemeMode();
   const ThemeIcon = themeMode === 'dark' ? Moon : themeMode === 'light' ? Sun : Monitor;
   const themeLabel =
@@ -103,8 +114,29 @@ export default function EditorHeader() {
 
   return (
     <header className="h-14 md:h-16 w-full bg-white border-b border-slate-200 px-3 md:px-4 flex items-center justify-between select-none shrink-0 z-30">
-      {/* Left: Brand + Project Title + Undo/Redo */}
+      {/* Left: Brand + PWA Nav + Project Title + Undo/Redo */}
       <div className="flex items-center gap-2 md:gap-4">
+        {isPwaMode && (
+          <div className="flex items-center gap-0.5 mr-1">
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              title="Back"
+              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              title="Refresh"
+              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Logo & App Name */}
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-gradient-to-tr from-purple-700 to-indigo-500 flex items-center justify-center text-white shadow-sm shrink-0">

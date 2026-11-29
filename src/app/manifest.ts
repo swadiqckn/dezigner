@@ -7,7 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description:
       'Professional browser-based poster maker and graphic designer studio.',
     start_url: '/',
-    display: 'standalone',
+    display: 'minimal-ui',
+    display_override: ['minimal-ui', 'standalone'],
     background_color: '#ffffff',
     theme_color: '#7c3aed',
     orientation: 'any',
