@@ -98,10 +98,14 @@ export default function PosterEditor() {
         }
       }
 
-      // C. Restore from browser cache if nothing external loaded
-      if (!loadedExternal) {
+      // C. Restore from browser cache if nothing external (and no PWA launchQueue file) loaded
+      if (!loadedExternal && !(window as any).__dezignerLaunchedWithFile) {
         const cached = await loadProjectFromCache();
-        if (cached && Array.isArray(cached.layers)) {
+        if (
+          !(window as any).__dezignerLaunchedWithFile &&
+          cached &&
+          Array.isArray(cached.layers)
+        ) {
           loadWorkFile(cached);
         }
       }

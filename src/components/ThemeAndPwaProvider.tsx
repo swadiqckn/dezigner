@@ -83,6 +83,7 @@ export default function ThemeAndPwaProvider() {
       (window as any).launchQueue.setConsumer(async (launchParams: { files?: any[] }) => {
         const files = launchParams?.files;
         if (!files || files.length === 0) return;
+        (window as any).__dezignerLaunchedWithFile = true;
         for (const handle of files) {
           try {
             const file: File = await handle.getFile();
