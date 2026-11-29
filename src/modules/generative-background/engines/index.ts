@@ -6,6 +6,8 @@ import { generateRadialSvg } from './radialEngine';
 import { generateOrganicSvg } from './organicEngine';
 import { generateParticleSvg } from './particleEngine';
 import { generateMeshSvg } from './meshEngine';
+import { generateAuroraSvg } from './auroraEngine';
+import { generateGrungeSvg } from './grungeEngine';
 
 export function generateBackgroundSvg(config: GeneratorConfig): GeneratedSvgResult {
   const { width, height, engine, seed, controlMode, beginner, color, composition } = config;
@@ -66,6 +68,24 @@ export function generateBackgroundSvg(config: GeneratorConfig): GeneratedSvgResu
         width,
         height,
         activeParams as GeneratorConfig['parameters']['mesh'],
+        color,
+        composition,
+        seed
+      );
+    case 'aurora':
+      return generateAuroraSvg(
+        width,
+        height,
+        activeParams as GeneratorConfig['parameters']['aurora'],
+        color,
+        composition,
+        seed
+      );
+    case 'grunge':
+      return generateGrungeSvg(
+        width,
+        height,
+        activeParams as GeneratorConfig['parameters']['grunge'],
         color,
         composition,
         seed

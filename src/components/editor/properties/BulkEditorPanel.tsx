@@ -273,9 +273,8 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
           <button
             type="button"
             onClick={() => setMode('table')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
-              mode === 'table' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
-            }`}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${mode === 'table' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+              }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Table ({rows.length})</span>
@@ -283,9 +282,8 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
           <button
             type="button"
             onClick={() => setMode('csv')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${
-              mode === 'csv' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
-            }`}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all ${mode === 'csv' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+              }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Paste CSV</span>
@@ -329,17 +327,9 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
           title="Download Sample CSV"
         >
           <Download className="w-3 h-3" />
-          <span>.CSV</span>
+          <span>Sample .CSV</span>
         </button>
-        <button
-          type="button"
-          onClick={handleDownloadSampleExcel}
-          className="flex items-center gap-1 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-semibold transition-colors"
-          title="Download Sample Excel (.xlsx)"
-        >
-          <Download className="w-3 h-3" />
-          <span>.XLSX</span>
-        </button>
+
       </div>
 
       {/* Editor Body */}
@@ -362,15 +352,40 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((row, rIdx) => (
+                  {rows.map((row, rIdx) => (
                   <tr key={rIdx} className="hover:bg-slate-50/50">
                     <td className="p-2 text-[11px] font-mono text-slate-400">{rIdx + 1}</td>
-                    {templateVars.map((v) => (
+                    {templateVars.map((v, cIdx) => (
                       <td key={v.id} className="p-1.5">
                         <input
                           type="text"
+                          data-bulk-cell={`${rIdx}-${cIdx}`}
                           value={row[v.id] ?? ''}
                           onChange={(e) => handleUpdateCell(rIdx, v.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key !== 'Enter') return;
+                            e.preventDefault();
+                            const nextCol = cIdx + 1;
+                            if (nextCol < templateVars.length) {
+                              const nextEl = document.querySelector<HTMLInputElement>(
+                                `input[data-bulk-cell="${rIdx}-${nextCol}"]`
+                              );
+                              nextEl?.focus();
+                              nextEl?.select();
+                            } else {
+                              const nextRow = rIdx + 1;
+                              if (nextRow >= rows.length) {
+                                handleAddRow();
+                              }
+                              requestAnimationFrame(() => {
+                                const nextEl = document.querySelector<HTMLInputElement>(
+                                  `input[data-bulk-cell="${nextRow}-0"]`
+                                );
+                                nextEl?.focus();
+                                nextEl?.select();
+                              });
+                            }
+                          }}
                           placeholder={v.value}
                           className="w-full min-w-[110px] text-xs font-medium text-slate-900 px-2 py-1 bg-white border border-slate-200 rounded-lg focus:border-indigo-600 outline-none"
                         />
@@ -427,11 +442,10 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
                 key={fmt}
                 type="button"
                 onClick={() => setFormat(fmt)}
-                className={`px-2 py-0.5 rounded-lg text-[11px] font-bold uppercase border transition-all ${
-                  format === fmt
-                    ? 'bg-purple-600 text-white border-purple-600'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
+                className={`px-2 py-0.5 rounded-lg text-[11px] font-bold uppercase border transition-all ${format === fmt
+                  ? 'bg-purple-600 text-white border-purple-600'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
               >
                 {fmt}
               </button>
