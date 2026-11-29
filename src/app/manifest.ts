@@ -37,5 +37,15 @@ export default function manifest(): MetadataRoute.Manifest {
         type: 'image/svg+xml',
       },
     ],
-  };
+    file_handlers: [
+      {
+        action: '/',
+        accept: {
+          'application/json': ['.dezign', '.dzc'],
+          'application/vnd.dezigner.project+json': ['.dezign'],
+          'application/vnd.dezigner.component+json': ['.dzc'],
+        },
+      },
+    ],
+  } as MetadataRoute.Manifest;
 }

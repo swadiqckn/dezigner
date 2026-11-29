@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useEditorStore } from '@/store/useEditorStore';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
@@ -76,6 +77,31 @@ export default function ThemeAndPwaProvider() {
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    if ('launchQueue' in window && typeof (window as any).launchQueue?.setConsumer === 'function') {
+      (window as any).launchQueue.setConsumer(async (launchParams: { files?: any[] }) => {
+        const files = launchParams?.files;
+        if (!files || files.length === 0) return;
+        for (const handle of files) {
+          try {
+            const file: File = await handle.getFile();
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            const store = useEditorStore.getState();
+            const lowerName = file.name.toLowerCase();
+            if (lowerName.endsWith('.dzc') || parsed?.type === 'dezigner-component') {
+              if (Array.isArray(parsed?.layers)) {
+                store.importComponentFile(parsed);
+              }
+            } else if (parsed && Array.isArray(parsed.layers)) {
+              store.loadWorkFile(parsed);
+            }
+          } catch (err) {
+            console.error('Failed to open launched file:', err);
+          }
+        }
+      });
     }
 
     return () => {
