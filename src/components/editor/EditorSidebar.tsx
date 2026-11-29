@@ -20,6 +20,7 @@ import {
   Moon,
   Monitor,
   Building2,
+  FilePlus2,
 } from 'lucide-react';
 
 interface TabItem {
@@ -38,7 +39,7 @@ export const SIDEBAR_TABS: TabItem[] = [
 ];
 
 export default function EditorSidebar() {
-  const { activeTab, setActiveTab, setIsShortcutsModalOpen, setIsErpModalOpen } = useEditorStore();
+  const { activeTab, setActiveTab, setIsShortcutsModalOpen, setIsErpModalOpen, setIsCreateNewModalOpen } = useEditorStore();
   const [isDrawerOpen, setIsDrawerOpen] = useState(true);
   const { mode: themeMode, cycleMode: cycleThemeMode } = useThemeMode();
   const ThemeIcon = themeMode === 'dark' ? Moon : themeMode === 'light' ? Sun : Monitor;
@@ -88,6 +89,17 @@ export default function EditorSidebar() {
             </button>
           );
         })}
+
+        {/* New Project & Sample Design Files Button (after Layers) */}
+        <button
+          type="button"
+          onClick={() => setIsCreateNewModalOpen(true)}
+          title="New Project & Sample Design Files"
+          aria-label="New Project & Sample Design Files"
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-purple-700 hover:bg-purple-50 transition-colors"
+        >
+          <FilePlus2 className="w-5 h-5" />
+        </button>
 
         {/* Bottom Utility Icons: Theme Mode & Keyboard Shortcuts */}
         <div className="mt-auto pt-2 border-t border-slate-200 flex flex-col items-center space-y-2 w-full">

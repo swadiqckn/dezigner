@@ -67,7 +67,9 @@ interface EditorState {
   isPreviewModalOpen: boolean;
   isErpModalOpen: boolean;
   isShortcutsModalOpen: boolean;
+  isCreateNewModalOpen: boolean;
   isBulkModalOpen: boolean;
+  isGenerativeStudioOpen: boolean;
   activeMobileProperty: string | null;
   isMobileTextTemplatesOpen: boolean;
 
@@ -174,7 +176,9 @@ interface EditorState {
   setIsPreviewModalOpen: (open: boolean) => void;
   setIsErpModalOpen: (open: boolean) => void;
   setIsShortcutsModalOpen: (open: boolean) => void;
+  setIsCreateNewModalOpen: (open: boolean) => void;
   setIsBulkModalOpen: (open: boolean) => void;
+  setIsGenerativeStudioOpen: (open: boolean) => void;
   applyTemplateValues: (values: Record<string, string>) => void;
   getTemplateVariables: () => TemplateLayerVariable[];
   setBulkRows: (rows: Array<Record<string, string>>) => void;
@@ -306,7 +310,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
     isPreviewModalOpen: false,
     isErpModalOpen: false,
     isShortcutsModalOpen: false,
+    isCreateNewModalOpen: false,
     isBulkModalOpen: false,
+    isGenerativeStudioOpen: false,
     activeMobileProperty: null,
     isMobileTextTemplatesOpen: false,
     bulkRows: [],
@@ -1143,7 +1149,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setIsPreviewModalOpen: (isPreviewModalOpen) => set({ isPreviewModalOpen }),
     setIsErpModalOpen: (isErpModalOpen) => set({ isErpModalOpen }),
     setIsShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),
+    setIsCreateNewModalOpen: (isCreateNewModalOpen) => set({ isCreateNewModalOpen }),
     setIsBulkModalOpen: (isBulkModalOpen) => set({ isBulkModalOpen }),
+    setIsGenerativeStudioOpen: (isGenerativeStudioOpen) => set({ isGenerativeStudioOpen }),
     applyTemplateValues: (values) => {
       pushSnapshot();
       set((state) => ({

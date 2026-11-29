@@ -9,8 +9,10 @@ import PropertiesPanel from './properties/PropertiesPanel';
 import ExportModal from './modals/ExportModal';
 import PreviewModal from './modals/PreviewModal';
 import ErpDocsModal from './modals/ErpDocsModal';
+import CreateNewModal from './modals/CreateNewModal';
 import KeyboardShortcutsModal from './modals/KeyboardShortcutsModal';
 import BulkGenerateModal from './modals/BulkGenerateModal';
+import GenerativeStudio from '@/modules/generative-background/components/GenerativeStudio';
 import MobileBottomNav from './mobile/MobileBottomNav';
 import MobileSecondRail from './mobile/MobileSecondRail';
 import MobileThirdLayerSheet from './mobile/MobileThirdLayerSheet';
@@ -287,8 +289,10 @@ export default function PosterEditor() {
       <ExportModal stage={stageInstance} />
       <PreviewModal stage={stageInstance} />
       <ErpDocsModal />
+      <CreateNewModal />
       <KeyboardShortcutsModal />
       <BulkGenerateModal stage={stageInstance} />
+      <GenerativeStudio />
     </div>
   );
 }
