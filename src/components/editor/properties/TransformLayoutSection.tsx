@@ -193,6 +193,116 @@ export default function TransformLayoutSection({ layer, onChange }: TransformLay
         </div>
       )}
 
+      {/* 2b. Image Crop & Vector Clipping */}
+      {layer.type === 'image' && (() => {
+        const img = layer as ImageLayer;
+        const natW = img.naturalWidth || img.width || 400;
+        const natH = img.naturalHeight || img.height || 400;
+        const curCrop = img.crop || { x: 0, y: 0, width: natW, height: natH };
+        const cropZoom = Math.max(100, Math.min(400, Math.round((natW / Math.max(1, curCrop.width)) * 100)));
+
+        const applyCropZoom = (nextZoom: number) => {
+          const z = Math.max(100, Math.min(400, nextZoom)) / 100;
+          const cw = Math.round(natW / z);
+          const ch = Math.round(natH / z);
+          const cx = Math.min(natW - cw, Math.max(0, Math.round(curCrop.x)));
+          const cy = Math.min(natH - ch, Math.max(0, Math.round(curCrop.y)));
+          onChange({ crop: { x: cx, y: cy, width: cw, height: ch } } as Partial<ImageLayer>);
+        };
+
+        return (
+          <div className="pt-3 border-t border-slate-100 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                Image Crop & Fit
+              </span>
+              <button
+                type="button"
+                onClick={() => onChange({ crop: undefined, fit: 'cover' } as Partial<ImageLayer>)}
+                title="Reset crop"
+                className="p-1 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-md transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+              {(['cover', 'contain', 'fill'] as const).map((fitMode) => (
+                <button
+                  key={fitMode}
+                  type="button"
+                  onClick={() => onChange({ fit: fitMode } as Partial<ImageLayer>)}
+                  className={`py-1 rounded-lg text-[10px] font-bold capitalize transition-all ${
+                    (img.fit || 'cover') === fitMode
+                      ? 'bg-white text-purple-700 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {fitMode}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                <span>Crop Zoom</span>
+                <span>{cropZoom}%</span>
+              </div>
+              <input
+                type="range"
+                min={100}
+                max={400}
+                step={5}
+                value={cropZoom}
+                onChange={(e) => applyCropZoom(Number(e.target.value))}
+                className="w-full accent-purple-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+              />
+            </div>
+
+            {cropZoom > 100 && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-0.5">
+                  <span className="text-[9px] font-bold text-slate-400 uppercase">Pan X</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(1, natW - curCrop.width)}
+                    value={Math.round(curCrop.x)}
+                    onChange={(e) =>
+                      onChange({ crop: { ...curCrop, x: Number(e.target.value) } } as Partial<ImageLayer>)
+                    }
+                    className="w-full accent-purple-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[9px] font-bold text-slate-400 uppercase">Pan Y</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(1, natH - curCrop.height)}
+                    value={Math.round(curCrop.y)}
+                    onChange={(e) =>
+                      onChange({ crop: { ...curCrop, y: Number(e.target.value) } } as Partial<ImageLayer>)
+                    }
+                    className="w-full accent-purple-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
+
+            {img.clipShape && (
+              <button
+                type="button"
+                onClick={() => onChange({ clipShape: undefined } as Partial<ImageLayer>)}
+                className="w-full py-1.5 px-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-[11px] font-bold transition-colors"
+              >
+                Release Vector Clip ({img.clipShape.type})
+              </button>
+            )}
+          </div>
+        );
+      })()}
+
       {/* 3. Move & Align (with hidden Anchor Point popup triggered from center icon) */}
       <div className="pt-3 border-t border-slate-100">
         <MovementControls layer={layer} onChange={onChange} />

@@ -19,6 +19,7 @@ export default function KeyboardShortcutsModal() {
     { key: 'Ctrl + J / ⌘J', desc: 'Duplicate selected layer(s)' },
     { key: 'Ctrl + G / ⌘G', desc: 'Group selected layers' },
     { key: 'Ctrl + Shift + G', desc: 'Ungroup selected group' },
+    { key: 'Ctrl + Alt + M / ⌘⌥M', desc: 'Clip image to vector shape / release clip' },
     { key: 'Ctrl + ] / ⌘]', desc: 'Bring layer forward' },
     { key: 'Ctrl + [ / ⌘[', desc: 'Send layer backward' },
     { key: 'Ctrl + Shift + ] / ⌘}', desc: 'Bring layer to front' },

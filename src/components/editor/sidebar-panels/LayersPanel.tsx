@@ -26,8 +26,9 @@ import {
   PackageCheck,
   ChevronRight,
   ChevronDown,
+  Scissors,
 } from 'lucide-react';
-import { CanvasLayer, GroupLayer } from '@/types/editor';
+import { CanvasLayer, GroupLayer, ImageLayer } from '@/types/editor';
 
 export default function LayersPanel() {
   const {
@@ -45,6 +46,8 @@ export default function LayersPanel() {
     ungroupLayer,
     exportComponentFile,
     importComponentFile,
+    clipImageToShape,
+    releaseImageClip,
   } = useEditorStore();
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -124,6 +127,17 @@ export default function LayersPanel() {
 
   const selectedLayer = layers.find((l) => selectedLayerIds.includes(l.id));
   const isGroupSelected = selectedLayerIds.length === 1 && selectedLayer?.type === 'group';
+  const selectedLayers = layers.filter((l) => selectedLayerIds.includes(l.id));
+  const canClipImage =
+    selectedLayers.length === 2 &&
+    selectedLayers.some((l) => l.type === 'image') &&
+    selectedLayers.some((l) => ['rect', 'circle', 'triangle', 'star', 'polygon'].includes(l.type));
+  const clippedImage =
+    selectedLayers.length === 1 &&
+    selectedLayers[0].type === 'image' &&
+    Boolean((selectedLayers[0] as ImageLayer).clipShape)
+      ? (selectedLayers[0] as ImageLayer)
+      : null;
 
   return (
     <div className="flex flex-col h-full space-y-3">
@@ -179,6 +193,26 @@ export default function LayersPanel() {
             >
               <FolderMinus className="w-3.5 h-3.5" />
               <span>Ungroup</span>
+            </button>
+          )}
+          {canClipImage && (
+            <button
+              onClick={() => clipImageToShape()}
+              className="flex items-center gap-1 px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-[11px] font-bold transition-colors"
+              title="Clip Image to Shape (Ctrl+Alt+M)"
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              <span>Clip</span>
+            </button>
+          )}
+          {clippedImage && (
+            <button
+              onClick={() => releaseImageClip(clippedImage.id)}
+              className="flex items-center gap-1 px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition-colors"
+              title="Release Vector Clip (Ctrl+Alt+M)"
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              <span>Unclip</span>
             </button>
           )}
         </div>

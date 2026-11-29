@@ -117,6 +117,8 @@ interface EditorState {
   // Grouping
   groupSelectedLayers: (name?: string) => string | null;
   ungroupLayer: (groupId: string) => void;
+  clipImageToShape: () => void;
+  releaseImageClip: (imageId: string) => void;
 
   // Layer ordering
   reorderLayer: (id: string, action: 'front' | 'back' | 'forward' | 'backward') => void;
@@ -586,6 +588,67 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({
         layers: updatedLayers,
         selectedLayerIds: childIds,
+      });
+    },
+
+    clipImageToShape: () => {
+      const { layers, selectedLayerIds } = get();
+      const selected = layers.filter((l) => selectedLayerIds.includes(l.id));
+      const imgLayer = selected.find((l) => l.type === 'image') as any;
+      const vectorLayer = selected.find((l) =>
+        ['rect', 'circle', 'star', 'polygon', 'path'].includes(l.type)
+      ) as any;
+
+      if (!imgLayer || !vectorLayer) return;
+      pushSnapshot();
+
+      const vb = getVisualBounds(vectorLayer);
+      const w = Math.max(20, Math.round(vb.width));
+      const h = Math.max(20, Math.round(vb.height));
+      const imgOff = getOffsetForAnchor(imgLayer.anchor, w, h);
+
+      const clipShape: any = {
+        type: vectorLayer.type,
+        cornerRadius: vectorLayer.cornerRadius,
+        numPoints: vectorLayer.numPoints,
+        sides: vectorLayer.sides,
+        shapeVariant: vectorLayer.shapeVariant,
+        data: vectorLayer.data,
+        viewBox: vectorLayer.viewBox,
+      };
+
+      const nextLayers = layers
+        .filter((l) => l.id !== vectorLayer.id)
+        .map((l) =>
+          l.id === imgLayer.id
+            ? ({
+                ...l,
+                x: Math.round(vb.left + imgOff.x),
+                y: Math.round(vb.top + imgOff.y),
+                width: w,
+                height: h,
+                scaleX: 1,
+                scaleY: 1,
+                clipShape,
+              } as CanvasLayer)
+            : l
+        );
+
+      set({
+        layers: nextLayers,
+        selectedLayerIds: [imgLayer.id],
+      });
+    },
+
+    releaseImageClip: (imageId) => {
+      const { layers } = get();
+      const target = layers.find((l) => l.id === imageId && l.type === 'image');
+      if (!target) return;
+      pushSnapshot();
+      set({
+        layers: layers.map((l) =>
+          l.id === imageId ? ({ ...l, clipShape: undefined } as CanvasLayer) : l
+        ),
       });
     },
 

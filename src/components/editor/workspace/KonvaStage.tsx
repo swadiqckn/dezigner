@@ -268,6 +268,17 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'v') {
         e.preventDefault();
         paste();
+      } else if (cmdOrCtrl && e.altKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        const selected = layers.filter((l) => selectedLayerIds.includes(l.id));
+        const hasImgAndShape =
+          selected.some((l) => l.type === 'image') &&
+          selected.some((l) => ['rect', 'circle', 'star', 'polygon', 'path'].includes(l.type));
+        if (hasImgAndShape) {
+          store.clipImageToShape();
+        } else if (selected.length === 1 && selected[0].type === 'image' && (selected[0] as any).clipShape) {
+          store.releaseImageClip(selected[0].id);
+        }
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'j') {
         e.preventDefault();
         store.duplicateSelected();
@@ -533,11 +544,71 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
           {/* Modern Designer Bounding Box / Transformer */}
           <Transformer
             ref={trRef}
+            onTransform={() => {
+              if (!showGuides || !trRef.current) return;
+              const node = trRef.current.nodes()[0];
+              if (!node) return;
+              const box = node.getClientRect({ relativeTo: layerRef.current || undefined });
+              const stops = getLineGuideStops(selectedLayerIds[0]);
+              const tol = 6;
+              const lines: AlignmentLine[] = [];
+              stops.vertical.forEach((s) => {
+                if (Math.abs(box.x - s) < tol || Math.abs(box.x + box.width - s) < tol) {
+                  lines.push({ orientation: 'vertical', position: s });
+                }
+              });
+              stops.horizontal.forEach((s) => {
+                if (Math.abs(box.y - s) < tol || Math.abs(box.y + box.height - s) < tol) {
+                  lines.push({ orientation: 'horizontal', position: s });
+                }
+              });
+              setGuidelines(lines);
+            }}
+            onTransformEnd={() => setGuidelines([])}
             boundBoxFunc={(oldBox, newBox) => {
               if (Math.abs(newBox.width) < 10 || Math.abs(newBox.height) < 10) {
                 return oldBox;
               }
-              return newBox;
+              if (!showGuides || Math.abs(newBox.rotation) > 0.01) return newBox;
+
+              const stops = getLineGuideStops(selectedLayerIds[0]);
+              const tol = 8 * zoom;
+              const snapped = { ...newBox };
+
+              // Snap left or right edge
+              for (const s of stops.vertical) {
+                const sz = s * zoom;
+                if (Math.abs(newBox.x - sz) < tol && Math.abs(newBox.x - oldBox.x) > 0.5) {
+                  const diff = newBox.x - sz;
+                  snapped.x = sz;
+                  snapped.width = newBox.width + diff;
+                  break;
+                }
+                if (Math.abs(newBox.x + newBox.width - sz) < tol) {
+                  snapped.width = sz - snapped.x;
+                  break;
+                }
+              }
+
+              // Snap top or bottom edge
+              for (const s of stops.horizontal) {
+                const sz = s * zoom;
+                if (Math.abs(newBox.y - sz) < tol && Math.abs(newBox.y - oldBox.y) > 0.5) {
+                  const diff = newBox.y - sz;
+                  snapped.y = sz;
+                  snapped.height = newBox.height + diff;
+                  break;
+                }
+                if (Math.abs(newBox.y + newBox.height - sz) < tol) {
+                  snapped.height = sz - snapped.y;
+                  break;
+                }
+              }
+
+              if (Math.abs(snapped.width) < 10 || Math.abs(snapped.height) < 10) {
+                return oldBox;
+              }
+              return snapped;
             }}
             borderStroke="#7C3AED"
             borderStrokeWidth={Math.max(2, 2.5 / Math.max(0.1, zoom))}

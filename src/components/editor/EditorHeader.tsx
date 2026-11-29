@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
 import { CANVAS_PRESETS } from '@/constants/canvasPresets';
 import { saveProjectToCache } from '@/utils/projectCache';
+import { parseSvgToLayers, renderPdfToImages } from '@/utils/svgPdfImport';
+import { NewLayerInput } from '@/types/editor';
 import CreateNewModal from './modals/CreateNewModal';
 import { useThemeMode } from '@/components/ThemeAndPwaProvider';
 import {
@@ -26,8 +28,6 @@ import {
   Sun,
   Moon,
   Monitor,
-  ArrowLeft,
-  RotateCw,
 } from 'lucide-react';
 
 export default function EditorHeader() {
@@ -50,6 +50,8 @@ export default function EditorHeader() {
     erpMeta,
     getWorkFile,
     loadWorkFile,
+    createNewProject,
+    addLayer,
     bulkActiveIndex,
     saveBulkOverride,
   } = useEditorStore();
@@ -61,15 +63,13 @@ export default function EditorHeader() {
   const [customH, setCustomH] = useState(height);
   const [justSaved, setJustSaved] = useState(false);
   const [isCreateNewOpen, setIsCreateNewOpen] = useState(false);
-  const [isPwaMode, setIsPwaMode] = useState(false);
-
-  useEffect(() => {
-    const checkPwa = () =>
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.matchMedia('(display-mode: minimal-ui)').matches ||
-      Boolean((window.navigator as any).standalone);
-    setIsPwaMode(checkPwa());
-  }, []);
+  const [pendingImport, setPendingImport] = useState<{
+    kind: 'svg' | 'pdf';
+    title: string;
+    width: number;
+    height: number;
+    layers: NewLayerInput[];
+  } | null>(null);
   const { mode: themeMode, cycleMode: cycleThemeMode } = useThemeMode();
   const ThemeIcon = themeMode === 'dark' ? Moon : themeMode === 'light' ? Sun : Monitor;
   const themeLabel =
@@ -87,9 +87,62 @@ export default function EditorHeader() {
     setTimeout(() => setJustSaved(false), 2000);
   };
 
-  const handleOpenWorkFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleOpenWorkFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.svg')) {
+      try {
+        const text = await file.text();
+        const parsed = parseSvgToLayers(text, file.name);
+        setPendingImport({
+          kind: 'svg',
+          title: parsed.title,
+          width: parsed.width,
+          height: parsed.height,
+          layers: parsed.layers,
+        });
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Failed to parse SVG file.');
+      }
+      return;
+    }
+
+    if (lower.endsWith('.pdf')) {
+      try {
+        const parsed = await renderPdfToImages(file);
+        const pdfLayers: NewLayerInput[] = parsed.pages.map((page, idx) => ({
+          type: 'image',
+          name: `${parsed.title} - Page ${page.pageNumber}`,
+          x: idx * 24,
+          y: idx * 24,
+          width: page.width,
+          height: page.height,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          blendMode: 'source-over',
+          src: page.dataUrl,
+          fit: 'contain',
+          naturalWidth: page.width,
+          naturalHeight: page.height,
+        }));
+        setPendingImport({
+          kind: 'pdf',
+          title: parsed.title,
+          width: parsed.width,
+          height: parsed.height,
+          layers: pdfLayers,
+        });
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Failed to render PDF file.');
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
@@ -104,7 +157,37 @@ export default function EditorHeader() {
       }
     };
     reader.readAsText(file);
-    e.target.value = '';
+  };
+
+  const applyPendingImport = (mode: 'new' | 'current') => {
+    if (!pendingImport) return;
+    if (mode === 'new') {
+      createNewProject({
+        title: pendingImport.title,
+        width: pendingImport.width,
+        height: pendingImport.height,
+        background: { type: 'solid', color: '#FFFFFF' },
+      });
+      pendingImport.layers.forEach((layer) => addLayer(layer));
+    } else {
+      const scale = Math.min(
+        1,
+        (width * 0.85) / Math.max(1, pendingImport.width),
+        (height * 0.85) / Math.max(1, pendingImport.height)
+      );
+      const offsetX = Math.round((width - pendingImport.width * scale) / 2);
+      const offsetY = Math.round((height - pendingImport.height * scale) / 2);
+      pendingImport.layers.forEach((layer) => {
+        addLayer({
+          ...layer,
+          x: Math.round(offsetX + layer.x * scale),
+          y: Math.round(offsetY + layer.y * scale),
+          width: Math.max(8, Math.round(layer.width * scale)),
+          height: Math.max(8, Math.round((layer.height ?? 100) * scale)),
+        } as NewLayerInput);
+      });
+    }
+    setPendingImport(null);
   };
 
   useEffect(() => {
@@ -114,29 +197,8 @@ export default function EditorHeader() {
 
   return (
     <header className="h-14 md:h-16 w-full bg-white border-b border-slate-200 px-3 md:px-4 flex items-center justify-between select-none shrink-0 z-30">
-      {/* Left: Brand + PWA Nav + Project Title + Undo/Redo */}
+      {/* Left: Brand + Project Title + Undo/Redo */}
       <div className="flex items-center gap-2 md:gap-4">
-        {isPwaMode && (
-          <div className="flex items-center gap-0.5 mr-1">
-            <button
-              type="button"
-              onClick={() => window.history.back()}
-              title="Back"
-              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              title="Refresh"
-              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
         {/* Logo & App Name */}
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-gradient-to-tr from-purple-700 to-indigo-500 flex items-center justify-center text-white shadow-sm shrink-0">
@@ -145,7 +207,7 @@ export default function EditorHeader() {
           <div className="hidden sm:block">
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-xs md:text-sm tracking-tight text-slate-900">
-                POSTER<span className="text-purple-600">STUDIO</span>
+                Dezigner
               </span>
               <span className="text-[8px] md:text-[9px] font-bold uppercase tracking-wider bg-purple-100 text-purple-700 px-1 py-0.5 rounded">
                 PRO
@@ -324,7 +386,7 @@ export default function EditorHeader() {
         <input
           ref={workFileInputRef}
           type="file"
-          accept=".dezign,.json"
+          accept=".dezign,.json,.svg,.pdf"
           className="hidden"
           onChange={handleOpenWorkFile}
         />
@@ -471,6 +533,52 @@ export default function EditorHeader() {
       </div>
       {/* Create New Project Modal */}
       <CreateNewModal isOpen={isCreateNewOpen} onClose={() => setIsCreateNewOpen(false)} />
+
+      {/* SVG / PDF Import Choice Modal */}
+      {pendingImport && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Open {pendingImport.kind.toUpperCase()} File
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                <span className="font-semibold text-slate-700">{pendingImport.title}</span> (
+                {pendingImport.width} × {pendingImport.height}px, {pendingImport.layers.length}{' '}
+                {pendingImport.layers.length === 1 ? 'layer' : 'layers'})
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                onClick={() => applyPendingImport('new')}
+                className="w-full text-left px-4 py-3 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-900 transition-colors"
+              >
+                <div className="text-xs font-bold">Open as New Document</div>
+                <div className="text-[11px] text-purple-700">
+                  Creates a fresh {pendingImport.width}×{pendingImport.height}px project with these layers.
+                </div>
+              </button>
+              <button
+                onClick={() => applyPendingImport('current')}
+                className="w-full text-left px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-900 transition-colors"
+              >
+                <div className="text-xs font-bold">Import into Current Project</div>
+                <div className="text-[11px] text-slate-500">
+                  Adds the imported layers onto your active canvas.
+                </div>
+              </button>
+            </div>
+            <div className="flex justify-end">
+              <button
+                onClick={() => setPendingImport(null)}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

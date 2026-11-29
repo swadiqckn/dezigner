@@ -326,7 +326,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             {...getFillGradientProps(layer.fillGradient, layer.width, layer.height || layer.width)}
             {...getFillPatternProps(patternImg, layer.width, layer.height || layer.width, false, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={(layer as ShapeLayer).stroke}
-            strokeWidth={(layer as ShapeLayer).strokeWidth || 0}
+            strokeWidth={((layer as ShapeLayer).strokeWidth || 0) * ((layer as ShapeLayer).fill !== 'transparent' ? 2 : 1)}
+            fillAfterStrokeEnabled={(layer as ShapeLayer).fill !== 'transparent'}
             cornerRadius={(layer as ShapeLayer).cornerRadii || (layer as ShapeLayer).cornerRadius || 0}
             dash={(layer as ShapeLayer).dash}
             rotation={layer.rotation || 0}
@@ -362,7 +363,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             {...getFillGradientProps(layer.fillGradient, radius * 2, radius * 2, true)}
             {...getFillPatternProps(patternImg, radius * 2, radius * 2, true, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={(layer as ShapeLayer).stroke}
-            strokeWidth={(layer as ShapeLayer).strokeWidth || 0}
+            strokeWidth={((layer as ShapeLayer).strokeWidth || 0) * ((layer as ShapeLayer).fill !== 'transparent' ? 2 : 1)}
+            fillAfterStrokeEnabled={(layer as ShapeLayer).fill !== 'transparent'}
             rotation={layer.rotation || 0}
             opacity={layer.opacity ?? 1}
             globalCompositeOperation={layer.blendMode || 'source-over'}
@@ -396,7 +398,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             {...getFillGradientProps(layer.fillGradient, outerRad * 2, outerRad * 2, true)}
             {...getFillPatternProps(patternImg, outerRad * 2, outerRad * 2, true, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={shape.stroke}
-            strokeWidth={shape.strokeWidth || 0}
+            strokeWidth={(shape.strokeWidth || 0) * (shape.fill !== 'transparent' ? 2 : 1)}
+            fillAfterStrokeEnabled={shape.fill !== 'transparent'}
             rotation={layer.rotation || 0}
             opacity={layer.opacity ?? 1}
             globalCompositeOperation={layer.blendMode || 'source-over'}
@@ -434,7 +437,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               {...getFillGradientProps(layer.fillGradient, 100, 100)}
               {...getFillPatternProps(patternImg, 100, 100, false, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
               stroke={shape.stroke}
-              strokeWidth={shape.strokeWidth || 0}
+              strokeWidth={(shape.strokeWidth || 0) * (shape.fill !== 'transparent' ? 2 : 1)}
+              fillAfterStrokeEnabled={shape.fill !== 'transparent'}
               rotation={layer.rotation || 0}
               opacity={layer.opacity ?? 1}
               globalCompositeOperation={layer.blendMode || 'source-over'}
@@ -462,7 +466,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             {...getFillGradientProps(layer.fillGradient, radius * 2, radius * 2, true)}
             {...getFillPatternProps(patternImg, radius * 2, radius * 2, true, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={shape.stroke}
-            strokeWidth={shape.strokeWidth || 0}
+            strokeWidth={(shape.strokeWidth || 0) * (shape.fill !== 'transparent' ? 2 : 1)}
+            fillAfterStrokeEnabled={shape.fill !== 'transparent'}
             rotation={layer.rotation || 0}
             opacity={layer.opacity ?? 1}
             globalCompositeOperation={layer.blendMode || 'source-over'}
@@ -564,7 +569,8 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
               {...getFillGradientProps(layer.fillGradient, vbW, vbH)}
               {...getFillPatternProps(patternImg, vbW, vbH, false, vbMinX, vbMinY, layer.fillPatternProcedural, layer.fillPatternScale)}
               stroke={p.stroke}
-              strokeWidth={p.strokeWidth || 0}
+              strokeWidth={(p.strokeWidth || 0) * (p.fill !== 'transparent' ? 2 : 1)}
+              fillAfterStrokeEnabled={p.fill !== 'transparent'}
               dash={p.dash}
               shadowColor={p.shadowColor}
               shadowBlur={p.shadowBlur}
@@ -949,7 +955,8 @@ const RenderTextLayer = React.forwardRef<
             {...getFillGradientProps(layer.fillGradient, textWidth, textHeight)}
             {...getFillPatternProps(patternImg, textWidth, textHeight, false, -w.x, -w.y, layer.fillPatternProcedural, layer.fillPatternScale)}
             stroke={layer.stroke}
-            strokeWidth={layer.strokeWidth || 0}
+            strokeWidth={(layer.strokeWidth || 0) * 2}
+            fillAfterStrokeEnabled={true}
             shadowColor={layer.shadowColor}
             shadowBlur={layer.shadowBlur}
             shadowOffset={{
@@ -987,7 +994,8 @@ const RenderTextLayer = React.forwardRef<
       {...getFillGradientProps(layer.fillGradient, layer.width || 300, layer.height || layer.fontSize * 1.3)}
       {...getFillPatternProps(patternImg, layer.width || 300, layer.height || layer.fontSize * 1.3, false, 0, 0, layer.fillPatternProcedural, layer.fillPatternScale)}
       stroke={layer.stroke}
-      strokeWidth={layer.strokeWidth || 0}
+      strokeWidth={(layer.strokeWidth || 0) * 2}
+      fillAfterStrokeEnabled={true}
       rotation={layer.rotation || 0}
       opacity={layer.opacity ?? 1}
       globalCompositeOperation={layer.blendMode || 'source-over'}
@@ -1086,6 +1094,107 @@ const RenderImageLayer = React.forwardRef<
         };
       }
     }
+  }
+
+  const clip = layer.clipShape;
+  const w = layer.width || 100;
+  const h = layer.height || 100;
+
+  if (clip) {
+    const clipFunc = (ctx: CanvasRenderingContext2D) => {
+      ctx.beginPath();
+      if (clip.type === 'circle') {
+        ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+      } else if (clip.type === 'star') {
+        const pts = clip.numPoints || 5;
+        const outerR = Math.min(w, h) / 2;
+        const innerR = outerR * 0.45;
+        const cx = w / 2;
+        const cy = h / 2;
+        for (let i = 0; i < pts * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const ang = (i * Math.PI) / pts - Math.PI / 2;
+          const px = cx + r * Math.cos(ang);
+          const py = cy + r * Math.sin(ang);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else if (clip.type === 'polygon' && !['arrow', 'heart', 'cross'].includes(clip.shapeVariant || '')) {
+        const sides = clip.sides || 3;
+        const rx = w / 2;
+        const ry = h / 2;
+        for (let i = 0; i < sides; i++) {
+          const ang = (i * 2 * Math.PI) / sides - Math.PI / 2;
+          const px = rx + rx * Math.cos(ang);
+          const py = ry + ry * Math.sin(ang);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else if (clip.type === 'path' || (clip.type === 'polygon' && clip.shapeVariant)) {
+        const pathMap: Record<string, string> = {
+          arrow: 'M 0 35 L 60 35 L 60 15 L 100 50 L 60 85 L 60 65 L 0 65 Z',
+          heart: 'M 50 90 C 20 70 0 50 0 28 C 0 12 13 0 28 0 C 38 0 46 6 50 14 C 54 6 62 0 72 0 C 87 0 100 12 100 28 C 100 50 80 70 50 90 Z',
+          cross: 'M 35 0 L 65 0 L 65 35 L 100 35 L 100 65 L 65 65 L 65 100 L 35 100 L 35 65 L 0 65 L 0 35 L 35 35 Z',
+        };
+        const d = clip.data || (clip.shapeVariant ? pathMap[clip.shapeVariant] : '');
+        const vb = clip.viewBox || [0, 0, 100, 100];
+        if (d && typeof Path2D !== 'undefined') {
+          ctx.save();
+          ctx.scale(w / Math.max(1, vb[2] || 100), h / Math.max(1, vb[3] || 100));
+          ctx.translate(-(vb[0] || 0), -(vb[1] || 0));
+          const p2d = new Path2D(d);
+          ctx.clip(p2d);
+          ctx.restore();
+          return;
+        }
+        ctx.rect(0, 0, w, h);
+      } else {
+        const r = Math.min(clip.cornerRadius || 0, w / 2, h / 2);
+        if (typeof (ctx as any).roundRect === 'function') {
+          (ctx as any).roundRect(0, 0, w, h, r);
+        } else {
+          ctx.rect(0, 0, w, h);
+        }
+      }
+      ctx.clip();
+    };
+
+    return (
+      <KonvaGroup
+        ref={ref as unknown as React.Ref<Konva.Group>}
+        id={layer.id}
+        name={layer.id}
+        x={layer.x}
+        y={layer.y}
+        width={w}
+        height={h}
+        offsetX={imgOffset.x}
+        offsetY={imgOffset.y}
+        scaleX={layer.scaleX ?? 1}
+        scaleY={layer.scaleY ?? 1}
+        rotation={layer.rotation || 0}
+        opacity={layer.opacity ?? 1}
+        globalCompositeOperation={layer.blendMode || 'source-over'}
+        clipFunc={clipFunc as any}
+        draggable={isDraggable}
+        onClick={onSelect}
+        onTap={onSelect}
+        onTransformEnd={onTransformEnd}
+        onDragMove={onDragMove}
+        onDragEnd={onDragEnd}
+      >
+        <KonvaImage
+          x={0}
+          y={0}
+          image={imageObj || undefined}
+          width={w}
+          height={h}
+          crop={computedCrop}
+        />
+      </KonvaGroup>
+    );
   }
 
   return (

@@ -120,6 +120,15 @@ export interface ImageLayer extends BaseLayer {
     width: number;
     height: number;
   };
+  clipShape?: {
+    type: 'rect' | 'circle' | 'star' | 'polygon' | 'path';
+    cornerRadius?: number;
+    numPoints?: number;
+    sides?: number;
+    shapeVariant?: string;
+    data?: string;
+    viewBox?: [number, number, number, number];
+  };
 }
 
 export interface ShapeLayer extends BaseLayer {

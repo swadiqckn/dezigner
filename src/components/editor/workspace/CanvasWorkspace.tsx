@@ -255,7 +255,14 @@ export default function CanvasWorkspace({ onStageReady }: CanvasWorkspaceProps) 
       )}
 
       {/* Main Canvas Scroll Area (Top-aligned on mobile so bottom space remains open for sheets) */}
-      <div className="relative flex-1 w-full h-full flex items-start justify-center pt-3 pb-2 px-2 sm:items-center sm:p-4 md:p-8 overflow-hidden">
+      <div
+        className="relative flex-1 w-full h-full flex items-start justify-center pt-3 pb-2 px-2 sm:items-center sm:p-4 md:p-8 overflow-hidden"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget && !isSpacePressed && e.button === 0) {
+            useEditorStore.getState().clearSelection();
+          }
+        }}
+      >
         <KonvaStageDynamic onStageReady={onStageReady} />
       </div>
 

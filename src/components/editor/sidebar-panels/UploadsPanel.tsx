@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
-import { UploadCloud, Link as LinkIcon, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { UploadCloud, Link as LinkIcon, Image as ImageIcon, Sparkles, Search, Loader2 } from 'lucide-react';
+
+const STOCK_CATEGORIES = ['all', 'backgrounds', 'education', 'business', 'nature', 'technology', 'people'];
 
 const SAMPLE_STOCK_IMAGES = [
   {
@@ -36,6 +38,32 @@ export default function UploadsPanel() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [urlInput, setUrlInput] = useState('');
   const [uploadedImages, setUploadedImages] = useState<Array<{ name: string; url: string }>>(SAMPLE_STOCK_IMAGES);
+  const [stockQuery, setStockQuery] = useState('');
+  const [stockCategory, setStockCategory] = useState('all');
+  const [stockResults, setStockResults] = useState<Array<{ id: string; name: string; previewUrl: string; url: string; source?: string }>>([]);
+  const [stockLoading, setStockLoading] = useState(false);
+
+  const fetchStockPhotos = async (q: string, category: string) => {
+    setStockLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('q', q.trim());
+      if (category && category !== 'all') params.set('category', category);
+      const res = await fetch(`/api/pixabay?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setStockResults(data.hits || []);
+      }
+    } catch {
+      // keep existing results
+    } finally {
+      setStockLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStockPhotos('', 'all');
+  }, []);
 
   const handleFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -161,23 +189,79 @@ export default function UploadsPanel() {
         </div>
       </form>
 
-      {/* Image Gallery */}
-      <div className="flex-1">
-        <h4 className="text-xs font-semibold text-slate-700 mb-2.5 flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-          <span>Curated Stock & Uploads</span>
-        </h4>
+      {/* Pixabay Free Stock Search */}
+      <div className="space-y-2 pt-1 border-t border-slate-100">
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            <span>Free Stock Photos (Pixabay)</span>
+          </h4>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            fetchStockPhotos(stockQuery, stockCategory);
+          }}
+          className="flex gap-1.5"
+        >
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search free stock photos..."
+              value={stockQuery}
+              onChange={(e) => setStockQuery(e.target.value)}
+              className="w-full text-xs pl-8 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-purple-600 outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={stockLoading}
+            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white text-xs font-semibold rounded-xl transition-colors shrink-0"
+          >
+            {stockLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Search'}
+          </button>
+        </form>
+
+        <div className="flex items-center gap-1 flex-wrap">
+          {STOCK_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => {
+                setStockCategory(cat);
+                fetchStockPhotos(stockQuery, cat);
+              }}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize transition-colors ${
+                stockCategory === cat
+                  ? 'bg-purple-600 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-purple-50 hover:text-purple-700'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
 
         <div className="grid grid-cols-2 gap-2">
-          {uploadedImages.map((img, i) => (
+          {(stockResults.length > 0
+            ? stockResults
+            : uploadedImages.map((img, i) => ({
+                id: `local-${i}`,
+                name: img.name,
+                previewUrl: img.url,
+                url: img.url,
+              }))
+          ).map((img) => (
             <div
-              key={`${img.name}-${i}`}
+              key={img.id}
               onClick={() => insertImage(img.url, img.name)}
-              className="group relative h-28 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-purple-500 hover:shadow-md cursor-pointer transition-all"
+              className="group relative h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-purple-500 hover:shadow-md cursor-pointer transition-all"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={img.url}
+                src={img.previewUrl}
                 alt={img.name}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
               />
@@ -190,6 +274,34 @@ export default function UploadsPanel() {
           ))}
         </div>
       </div>
+
+      {/* User Uploads */}
+      {uploadedImages.length > SAMPLE_STOCK_IMAGES.length && (
+        <div className="pt-1 border-t border-slate-100">
+          <h4 className="text-xs font-semibold text-slate-700 mb-2">Your Uploads</h4>
+          <div className="grid grid-cols-2 gap-2">
+            {uploadedImages.slice(0, uploadedImages.length - SAMPLE_STOCK_IMAGES.length).map((img, i) => (
+              <div
+                key={`upload-${img.name}-${i}`}
+                onClick={() => insertImage(img.url, img.name)}
+                className="group relative h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-purple-500 hover:shadow-md cursor-pointer transition-all"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={img.url}
+                  alt={img.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                />
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
+                  <span className="text-[10px] text-white font-semibold text-center line-clamp-2">
+                    + Add to Canvas
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
