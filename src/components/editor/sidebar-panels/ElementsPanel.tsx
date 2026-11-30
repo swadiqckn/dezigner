@@ -17,18 +17,22 @@ export default function ElementsPanel() {
   const [iconSource, setIconSource] = useState<'local' | 'iconify'>('local');
   const [iconifyQuery, setIconifyQuery] = useState('award');
   const [iconifyIcons, setIconifyIcons] = useState<string[]>([]);
+  const [iconifyLimit, setIconifyLimit] = useState(36);
   const [iconifyLoading, setIconifyLoading] = useState(false);
   const [addingIconifyId, setAddingIconifyId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ICON_PAGE_SIZE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  const searchIconify = async (q: string) => {
+  const searchIconify = async (q: string, nextLimit = 36) => {
     setIconifyLoading(true);
     try {
-      const res = await fetch(`/api/iconify?q=${encodeURIComponent(q.trim() || 'award')}&limit=36`);
+      const res = await fetch(
+        `/api/iconify?q=${encodeURIComponent(q.trim() || 'award')}&limit=${nextLimit}`
+      );
       if (res.ok) {
         const data = await res.json();
         setIconifyIcons(Array.isArray(data.icons) ? data.icons : []);
+        setIconifyLimit(nextLimit);
       }
     } catch {
       // keep existing
@@ -270,6 +274,19 @@ export default function ElementsPanel() {
                 );
               })}
             </div>
+
+            {iconifyIcons.length >= iconifyLimit && iconifyLimit < 180 && (
+              <div className="pt-2 pb-1 text-center">
+                <button
+                  type="button"
+                  disabled={iconifyLoading}
+                  onClick={() => searchIconify(iconifyQuery, iconifyLimit + 36)}
+                  className="w-full py-2 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl transition-colors disabled:opacity-60"
+                >
+                  {iconifyLoading ? 'Loading...' : 'Load More Icons'}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <>

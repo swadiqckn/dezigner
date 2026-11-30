@@ -594,31 +594,52 @@ export const useEditorStore = create<EditorState>((set, get) => {
     clipImageToShape: () => {
       const { layers, selectedLayerIds } = get();
       const selected = layers.filter((l) => selectedLayerIds.includes(l.id));
-      const imgLayer = selected.find((l) => l.type === 'image') as any;
-      const vectorLayer = selected.find((l) =>
-        ['rect', 'circle', 'star', 'polygon', 'path'].includes(l.type)
-      ) as any;
+      if (selected.length !== 2) return;
 
-      if (!imgLayer || !vectorLayer) return;
+      const imageLayers = selected.filter((l) => l.type === 'image') as any[];
+      let imgLayer: any = null;
+      let maskLayer: any = null;
+
+      if (imageLayers.length === 2) {
+        // Two images selected: bottom image is mask, top image is photo fill
+        maskLayer = imageLayers[0];
+        imgLayer = imageLayers[1];
+      } else if (imageLayers.length === 1) {
+        imgLayer = imageLayers[0];
+        maskLayer = selected.find((l) =>
+          ['rect', 'circle', 'star', 'polygon', 'path', 'text'].includes(l.type)
+        ) as any;
+      }
+
+      if (!imgLayer || !maskLayer) return;
       pushSnapshot();
 
-      const vb = getVisualBounds(vectorLayer);
+      const vb = getVisualBounds(maskLayer);
       const w = Math.max(20, Math.round(vb.width));
       const h = Math.max(20, Math.round(vb.height));
       const imgOff = getOffsetForAnchor(imgLayer.anchor, w, h);
 
       const clipShape: any = {
-        type: vectorLayer.type,
-        cornerRadius: vectorLayer.cornerRadius,
-        numPoints: vectorLayer.numPoints,
-        sides: vectorLayer.sides,
-        shapeVariant: vectorLayer.shapeVariant,
-        data: vectorLayer.data,
-        viewBox: vectorLayer.viewBox,
+        type: maskLayer.type,
+        cornerRadius: maskLayer.cornerRadius,
+        numPoints: maskLayer.numPoints,
+        sides: maskLayer.sides,
+        shapeVariant: maskLayer.shapeVariant,
+        data: maskLayer.data,
+        viewBox: maskLayer.viewBox,
+        text: maskLayer.text,
+        fontSize: maskLayer.fontSize,
+        fontFamily: maskLayer.fontFamily,
+        fontWeight: maskLayer.fontWeight,
+        fontStyle: maskLayer.fontStyle,
+        textAlign: maskLayer.textAlign,
+        letterSpacing: maskLayer.letterSpacing,
+        lineHeight: maskLayer.lineHeight,
+        maskSrc: maskLayer.type === 'image' ? maskLayer.src : undefined,
       };
 
       const nextLayers = layers
-        .filter((l) => l.id !== vectorLayer.id)
+        .filter((l) => l.id !== maskLayer.id)
         .map((l) =>
           l.id === imgLayer.id
             ? ({

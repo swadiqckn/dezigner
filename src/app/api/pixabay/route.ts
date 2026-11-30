@@ -52,6 +52,7 @@ export async function GET(request: NextRequest) {
   const query = (searchParams.get('q') || '').trim();
   const category = (searchParams.get('category') || '').trim();
   const perPage = Math.min(Number(searchParams.get('per_page') || 24), 40);
+  const page = Math.max(1, Number(searchParams.get('page') || 1));
 
   if (isRestrictedContent(query) || isRestrictedContent(category)) {
     return NextResponse.json({
@@ -73,6 +74,7 @@ export async function GET(request: NextRequest) {
         image_type: 'photo',
         safesearch: 'true',
         per_page: String(perPage),
+        page: String(page),
       });
       if (category && category !== 'all') {
         params.set('category', category);
@@ -100,6 +102,8 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
           hits,
           total: data.totalHits ?? hits.length,
+          page,
+          hasMore: page * perPage < (data.totalHits ?? 0),
           configured: true,
           provider: 'pixabay',
         });
@@ -118,6 +122,7 @@ export async function GET(request: NextRequest) {
       gsrnamespace: '6',
       gsrsearch: `${searchTerm} filetype:bitmap`,
       gsrlimit: String(perPage),
+      gsroffset: String((page - 1) * perPage),
       prop: 'imageinfo',
       iiprop: 'url|size|mime',
       iiurlwidth: '480',
@@ -167,6 +172,8 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
           hits,
           total: hits.length,
+          page,
+          hasMore: Boolean(wikiData?.continue?.gsroffset) || pages.length >= perPage,
           configured: Boolean(apiKey),
           provider: 'wikimedia',
         });

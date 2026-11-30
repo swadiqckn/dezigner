@@ -131,7 +131,9 @@ export default function LayersPanel() {
   const canClipImage =
     selectedLayers.length === 2 &&
     selectedLayers.some((l) => l.type === 'image') &&
-    selectedLayers.some((l) => ['rect', 'circle', 'triangle', 'star', 'polygon'].includes(l.type));
+    selectedLayers.filter((l) =>
+      ['rect', 'circle', 'triangle', 'star', 'polygon', 'path', 'text', 'image'].includes(l.type)
+    ).length === 2;
   const clippedImage =
     selectedLayers.length === 1 &&
     selectedLayers[0].type === 'image' &&

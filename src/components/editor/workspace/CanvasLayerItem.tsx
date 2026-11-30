@@ -1201,6 +1201,37 @@ const RenderImageLayer = React.forwardRef<
   }
 >(({ layer, isDraggable, onSelect, onTransformEnd, onDragMove, onDragEnd }, ref) => {
   const [imageObj, setImageObj] = useState<HTMLImageElement | null>(null);
+  const [maskImageObj, setMaskImageObj] = useState<HTMLImageElement | null>(null);
+  const [maskedCanvas, setMaskedCanvas] = useState<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const maskSrc = layer.clipShape?.type === 'image' ? layer.clipShape.maskSrc : undefined;
+    if (!maskSrc) {
+      setMaskImageObj(null);
+      return;
+    }
+    let cancelled = false;
+    const isExternalUrl = /^https?:\/\//i.test(maskSrc);
+    const img = new window.Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      if (!cancelled) setMaskImageObj(img);
+    };
+    img.onerror = () => {
+      if (isExternalUrl && !cancelled) {
+        const proxied = new window.Image();
+        proxied.crossOrigin = 'Anonymous';
+        proxied.onload = () => {
+          if (!cancelled) setMaskImageObj(proxied);
+        };
+        proxied.src = `/api/image-proxy?url=${encodeURIComponent(maskSrc)}`;
+      }
+    };
+    img.src = maskSrc;
+    return () => {
+      cancelled = true;
+    };
+  }, [layer.clipShape?.type, layer.clipShape?.maskSrc]);
 
   useEffect(() => {
     if (!layer.src) return;
@@ -1268,6 +1299,126 @@ const RenderImageLayer = React.forwardRef<
   const clip = layer.clipShape;
   const w = layer.width || 100;
   const h = layer.height || 100;
+
+  useEffect(() => {
+    if (!clip || (clip.type !== 'text' && clip.type !== 'image') || !imageObj) {
+      setMaskedCanvas(null);
+      return;
+    }
+    if (clip.type === 'image' && !maskImageObj) {
+      setMaskedCanvas(null);
+      return;
+    }
+    if (clip.type === 'text' && clip.fontFamily) {
+      loadGoogleFont(clip.fontFamily);
+    }
+
+    const scaleFactor = Math.min(2, Math.max(1, 1200 / Math.max(w, h, 1)));
+    const cw = Math.max(1, Math.round(w * scaleFactor));
+    const ch = Math.max(1, Math.round(h * scaleFactor));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(scaleFactor, scaleFactor);
+
+    if (clip.type === 'text') {
+      const fSize = clip.fontSize || 48;
+      const fWeight = clip.fontWeight || '700';
+      const fStyle = clip.fontStyle || 'normal';
+      const fFamily = clip.fontFamily || 'Inter, sans-serif';
+      const lineH = fSize * (clip.lineHeight || 1.15);
+      const align = clip.textAlign || 'center';
+      ctx.font = `${fStyle} ${fWeight} ${fSize}px ${fFamily}`;
+      ctx.fillStyle = '#000000';
+      ctx.textBaseline = 'top';
+      ctx.textAlign = align;
+
+      const rawLines = (clip.text || 'TEXT').split('\n');
+      const lines: string[] = [];
+      for (const rawLine of rawLines) {
+        const words = rawLine.split(/\s+/);
+        let current = '';
+        for (const word of words) {
+          const test = current ? `${current} ${word}` : word;
+          if (ctx.measureText(test).width > w && current) {
+            lines.push(current);
+            current = word;
+          } else {
+            current = test;
+          }
+        }
+        lines.push(current);
+      }
+
+      const drawX = align === 'center' ? w / 2 : align === 'right' ? w : 0;
+      lines.forEach((lineText, idx) => {
+        ctx.fillText(lineText, drawX, idx * lineH);
+      });
+    } else if (clip.type === 'image' && maskImageObj) {
+      ctx.drawImage(maskImageObj, 0, 0, w, h);
+    }
+
+    ctx.globalCompositeOperation = 'source-in';
+    if (computedCrop) {
+      ctx.drawImage(
+        imageObj,
+        computedCrop.x,
+        computedCrop.y,
+        computedCrop.width,
+        computedCrop.height,
+        0,
+        0,
+        w,
+        h
+      );
+    } else {
+      ctx.drawImage(imageObj, 0, 0, w, h);
+    }
+    ctx.restore();
+    setMaskedCanvas(canvas);
+  }, [
+    clip,
+    imageObj,
+    maskImageObj,
+    w,
+    h,
+    computedCrop?.x,
+    computedCrop?.y,
+    computedCrop?.width,
+    computedCrop?.height,
+  ]);
+
+  if (clip && (clip.type === 'text' || clip.type === 'image')) {
+    return (
+      <KonvaImage
+        ref={ref}
+        id={layer.id}
+        name={layer.id}
+        image={(maskedCanvas || imageObj || undefined) as HTMLImageElement | undefined}
+        x={layer.x}
+        y={layer.y}
+        width={w}
+        height={h}
+        offsetX={imgOffset.x}
+        offsetY={imgOffset.y}
+        scaleX={layer.scaleX ?? 1}
+        scaleY={layer.scaleY ?? 1}
+        rotation={layer.rotation || 0}
+        opacity={layer.opacity ?? 1}
+        globalCompositeOperation={layer.blendMode || 'source-over'}
+        draggable={isDraggable}
+        onClick={onSelect}
+        onTap={onSelect}
+        onTransformEnd={onTransformEnd}
+        onDragMove={onDragMove}
+        onDragEnd={onDragEnd}
+      />
+    );
+  }
 
   if (clip) {
     const clipFunc = (ctx: CanvasRenderingContext2D) => {
