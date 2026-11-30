@@ -253,8 +253,7 @@ export default function ElementsPanel() {
 
             <div className="grid grid-cols-4 gap-2">
               {iconifyIcons.map((iconId) => {
-                const [prefix, name] = iconId.split(':');
-                const previewSrc = `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg?color=%23475569`;
+                const previewSrc = `/api/iconify?preview=${encodeURIComponent(iconId)}`;
                 return (
                   <button
                     key={iconId}
