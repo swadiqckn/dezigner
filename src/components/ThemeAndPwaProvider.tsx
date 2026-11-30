@@ -106,10 +106,29 @@ export default function ThemeAndPwaProvider() {
     }
 
     // Disable browser/webapp zoom (Ctrl+Wheel, Ctrl+ +/-/0, Safari pinch gestures)
-    // without stopping propagation so CanvasWorkspace's own canvas zoom continues working.
+    // and horizontal swipe history navigation (Back/Forward) without stopping
+    // propagation so CanvasWorkspace's own canvas zoom/pan continues working.
     const handleWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
+        return;
+      }
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
+        let el = e.target as HTMLElement | null;
+        let canScrollX = false;
+        while (el && el !== document.documentElement) {
+          if (el.scrollWidth > el.clientWidth + 1) {
+            const overflowX = window.getComputedStyle(el).overflowX;
+            if (overflowX === 'auto' || overflowX === 'scroll') {
+              canScrollX = true;
+              break;
+            }
+          }
+          el = el.parentElement;
+        }
+        if (!canScrollX) {
+          e.preventDefault();
+        }
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
