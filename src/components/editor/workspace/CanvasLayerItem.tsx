@@ -1328,12 +1328,21 @@ const RenderImageLayer = React.forwardRef<
   const maskLeft = liveMask ? liveMask.x - maskOff.x * (liveMask.scaleX ?? 1) : layer.x - imgOffset.x;
   const maskTop = liveMask ? liveMask.y - maskOff.y * (liveMask.scaleY ?? 1) : layer.y - imgOffset.y;
 
-  const isTextOrImageMask =
-    (liveMask && (liveMask.type === 'text' || liveMask.type === 'image')) ||
-    (!liveMask && clip && (clip.type === 'text' || clip.type === 'image'));
+  const isCompositeMask =
+    (liveMask &&
+      (liveMask.type === 'text' ||
+        liveMask.type === 'image' ||
+        liveMask.type === 'path' ||
+        (liveMask.type === 'polygon' && Boolean((liveMask as ShapeLayer).shapeVariant)))) ||
+    (!liveMask &&
+      clip &&
+      (clip.type === 'text' ||
+        clip.type === 'image' ||
+        clip.type === 'path' ||
+        (clip.type === 'polygon' && Boolean(clip.shapeVariant))));
 
   useEffect(() => {
-    if (!isTextOrImageMask || !imageObj) {
+    if (!isCompositeMask || !imageObj) {
       setMaskedCanvas(null);
       return;
     }
@@ -1401,6 +1410,28 @@ const RenderImageLayer = React.forwardRef<
       });
     } else if (maskKind === 'image' && maskImageObj) {
       ctx.drawImage(maskImageObj, 0, 0, targetW, targetH);
+    } else if (maskKind === 'path' || maskKind === 'polygon') {
+      const pathMap: Record<string, string> = {
+        arrow: 'M 0 35 L 60 35 L 60 15 L 100 50 L 60 85 L 60 65 L 0 65 Z',
+        heart: 'M 50 90 C 20 70 0 50 0 28 C 0 12 13 0 28 0 C 38 0 46 6 50 14 C 54 6 62 0 72 0 C 87 0 100 12 100 28 C 100 50 80 70 50 90 Z',
+        cross: 'M 35 0 L 65 0 L 65 35 L 100 35 L 100 65 L 65 65 L 65 100 L 35 100 L 35 65 L 0 65 L 0 35 L 35 35 Z',
+      };
+      const pSource = liveMask as PathLayer | undefined;
+      const sSource = liveMask as ShapeLayer | undefined;
+      const variant = sSource ? sSource.shapeVariant : clip?.shapeVariant;
+      const d = (pSource?.data ?? clip?.data) || (variant ? pathMap[variant] : '');
+      const vb = (pSource?.viewBox ?? clip?.viewBox) || [0, 0, 100, 100];
+      if (d && typeof Path2D !== 'undefined') {
+        ctx.save();
+        ctx.scale(targetW / Math.max(1, vb[2] || 100), targetH / Math.max(1, vb[3] || 100));
+        ctx.translate(-(vb[0] || 0), -(vb[1] || 0));
+        ctx.fillStyle = '#000000';
+        ctx.fill(new Path2D(d));
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, targetW, targetH);
+      }
     }
 
     ctx.globalCompositeOperation = 'source-in';
@@ -1450,7 +1481,7 @@ const RenderImageLayer = React.forwardRef<
     ctx.restore();
     setMaskedCanvas(canvas);
   }, [
-    isTextOrImageMask,
+    isCompositeMask,
     liveMask,
     clip,
     imageObj,
@@ -1474,7 +1505,7 @@ const RenderImageLayer = React.forwardRef<
     computedCrop?.height,
   ]);
 
-  if (isTextOrImageMask) {
+  if (isCompositeMask) {
     if (liveMask) {
       return (
         <>
@@ -1542,18 +1573,18 @@ const RenderImageLayer = React.forwardRef<
     );
   }
 
-  // Live vector clipping mask (rect, circle, star, polygon, path)
+  // Live vector clipping mask (rect, circle, star, polygon)
   if (liveMask) {
     const mShape = liveMask as ShapeLayer;
     const liveClipFunc = (ctx: CanvasRenderingContext2D) => {
-      ctx.save();
-      ctx.translate(maskLeft + maskW / 2, maskTop + maskH / 2);
-      ctx.rotate(((liveMask.rotation || 0) * Math.PI) / 180);
-      ctx.translate(-maskW / 2, -maskH / 2);
-      ctx.beginPath();
+      const nativeCtx = (ctx as unknown as { _context?: CanvasRenderingContext2D })._context || ctx;
+      nativeCtx.translate(maskLeft + maskW / 2, maskTop + maskH / 2);
+      nativeCtx.rotate(((liveMask.rotation || 0) * Math.PI) / 180);
+      nativeCtx.translate(-maskW / 2, -maskH / 2);
+      nativeCtx.beginPath();
 
       if (liveMask.type === 'circle') {
-        ctx.ellipse(maskW / 2, maskH / 2, maskW / 2, maskH / 2, 0, 0, Math.PI * 2);
+        nativeCtx.ellipse(maskW / 2, maskH / 2, maskW / 2, maskH / 2, 0, 0, Math.PI * 2);
       } else if (liveMask.type === 'star') {
         const pts = mShape.numPoints || 5;
         const outerR = Math.min(maskW, maskH) / 2;
@@ -1563,48 +1594,34 @@ const RenderImageLayer = React.forwardRef<
           const ang = (i * Math.PI) / pts - Math.PI / 2;
           const px = maskW / 2 + Math.cos(ang) * r;
           const py = maskH / 2 + Math.sin(ang) * r;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+          if (i === 0) nativeCtx.moveTo(px, py);
+          else nativeCtx.lineTo(px, py);
         }
-        ctx.closePath();
-      } else if (liveMask.type === 'polygon' && !mShape.shapeVariant) {
+        nativeCtx.closePath();
+      } else if (liveMask.type === 'polygon') {
         const sides = mShape.sides || 3;
         const r = Math.min(maskW, maskH) / 2;
         for (let i = 0; i < sides; i++) {
           const ang = (i * Math.PI * 2) / sides - Math.PI / 2;
           const px = maskW / 2 + Math.cos(ang) * r;
           const py = maskH / 2 + Math.sin(ang) * r;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+          if (i === 0) nativeCtx.moveTo(px, py);
+          else nativeCtx.lineTo(px, py);
         }
-        ctx.closePath();
-      } else if (liveMask.type === 'path' || (liveMask.type === 'polygon' && mShape.shapeVariant)) {
-        const pathMap: Record<string, string> = {
-          arrow: 'M 0 35 L 60 35 L 60 15 L 100 50 L 60 85 L 60 65 L 0 65 Z',
-          heart: 'M 50 90 C 20 70 0 50 0 28 C 0 12 13 0 28 0 C 38 0 46 6 50 14 C 54 6 62 0 72 0 C 87 0 100 12 100 28 C 100 50 80 70 50 90 Z',
-          cross: 'M 35 0 L 65 0 L 65 35 L 100 35 L 100 65 L 65 65 L 65 100 L 35 100 L 35 65 L 0 65 L 0 35 L 35 35 Z',
-        };
-        const pLayer = liveMask as PathLayer;
-        const d = pLayer.data || (mShape.shapeVariant ? pathMap[mShape.shapeVariant] : '');
-        const vb = pLayer.viewBox || [0, 0, 100, 100];
-        if (d && typeof Path2D !== 'undefined') {
-          ctx.scale(maskW / Math.max(1, vb[2] || 100), maskH / Math.max(1, vb[3] || 100));
-          ctx.translate(-(vb[0] || 0), -(vb[1] || 0));
-          ctx.clip(new Path2D(d));
-          ctx.restore();
-          return;
-        }
-        ctx.rect(0, 0, maskW, maskH);
+        nativeCtx.closePath();
       } else {
         const r = Math.min(mShape.cornerRadius || 0, maskW / 2, maskH / 2);
-        if (typeof (ctx as any).roundRect === 'function') {
-          (ctx as any).roundRect(0, 0, maskW, maskH, r);
+        if (typeof nativeCtx.roundRect === 'function') {
+          nativeCtx.roundRect(0, 0, maskW, maskH, r);
         } else {
-          ctx.rect(0, 0, maskW, maskH);
+          nativeCtx.rect(0, 0, maskW, maskH);
         }
       }
-      ctx.clip();
-      ctx.restore();
+      nativeCtx.clip();
+      // Reset transform so child KonvaImage draws in stage coordinates
+      nativeCtx.translate(maskW / 2, maskH / 2);
+      nativeCtx.rotate((-(liveMask.rotation || 0) * Math.PI) / 180);
+      nativeCtx.translate(-(maskLeft + maskW / 2), -(maskTop + maskH / 2));
     };
 
     return (
