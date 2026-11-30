@@ -43,6 +43,7 @@ export default function UploadsPanel() {
   const [stockResults, setStockResults] = useState<Array<{ id: string; name: string; previewUrl: string; url: string; source?: string }>>([]);
   const [stockLoading, setStockLoading] = useState(false);
   const [stockProvider, setStockProvider] = useState<string>('pixabay');
+  const [stockBlockedMessage, setStockBlockedMessage] = useState<string | null>(null);
   const [pixabayKey, setPixabayKey] = useState<string>('');
   const [showKeyInput, setShowKeyInput] = useState(false);
 
@@ -58,7 +59,13 @@ export default function UploadsPanel() {
       });
       if (res.ok) {
         const data = await res.json();
-        setStockResults(data.hits || []);
+        if (data.blocked) {
+          setStockBlockedMessage(data.message || '18+ or explicit keywords are restricted.');
+          setStockResults([]);
+        } else {
+          setStockBlockedMessage(null);
+          setStockResults(data.hits || []);
+        }
         if (data.provider) setStockProvider(data.provider);
       }
     } catch {
@@ -292,35 +299,41 @@ export default function UploadsPanel() {
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {(stockResults.length > 0
-            ? stockResults
-            : uploadedImages.map((img, i) => ({
-                id: `local-${i}`,
-                name: img.name,
-                previewUrl: img.url,
-                url: img.url,
-              }))
-          ).map((img) => (
-            <div
-              key={img.id}
-              onClick={() => insertImage(img.url, img.name)}
-              className="group relative h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-purple-500 hover:shadow-md cursor-pointer transition-all"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={img.previewUrl}
-                alt={img.name}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-              />
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
-                <span className="text-[10px] text-white font-semibold text-center line-clamp-2">
-                  + Add to Canvas
-                </span>
+        {stockBlockedMessage ? (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium text-center">
+            {stockBlockedMessage}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {(stockResults.length > 0
+              ? stockResults
+              : uploadedImages.map((img, i) => ({
+                  id: `local-${i}`,
+                  name: img.name,
+                  previewUrl: img.url,
+                  url: img.url,
+                }))
+            ).map((img) => (
+              <div
+                key={img.id}
+                onClick={() => insertImage(img.url, img.name)}
+                className="group relative h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-purple-500 hover:shadow-md cursor-pointer transition-all"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={img.previewUrl}
+                  alt={img.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                />
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
+                  <span className="text-[10px] text-white font-semibold text-center line-clamp-2">
+                    + Add to Canvas
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* User Uploads */}

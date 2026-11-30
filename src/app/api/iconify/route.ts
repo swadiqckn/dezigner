@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isRestrictedContent } from '@/utils/contentFilter';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -29,6 +30,15 @@ export async function GET(request: NextRequest) {
   // Search Iconify icons
   const query = (searchParams.get('q') || '').trim() || 'award';
   const limit = Math.min(Number(searchParams.get('limit') || 36), 60);
+
+  if (isRestrictedContent(query)) {
+    return NextResponse.json({
+      icons: [],
+      total: 0,
+      blocked: true,
+      message: '18+ or explicit keywords are restricted.',
+    });
+  }
 
   try {
     const res = await fetch(

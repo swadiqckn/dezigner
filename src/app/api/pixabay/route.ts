@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isRestrictedContent } from '@/utils/contentFilter';
 
 export interface StockPhotoItem {
   id: string;
@@ -52,6 +53,15 @@ export async function GET(request: NextRequest) {
   const category = (searchParams.get('category') || '').trim();
   const perPage = Math.min(Number(searchParams.get('per_page') || 24), 40);
 
+  if (isRestrictedContent(query) || isRestrictedContent(category)) {
+    return NextResponse.json({
+      hits: [],
+      total: 0,
+      blocked: true,
+      message: '18+ or explicit keywords are restricted.',
+    });
+  }
+
   const headerKey = request.headers.get('x-pixabay-key')?.trim();
   const apiKey = headerKey || process.env.PIXABAY_API_KEY;
 
@@ -74,7 +84,9 @@ export async function GET(request: NextRequest) {
 
       if (res.ok) {
         const data = await res.json();
-        const hits: StockPhotoItem[] = (data.hits || []).map((hit: any) => ({
+        const hits: StockPhotoItem[] = (data.hits || [])
+          .filter((hit: any) => !isRestrictedContent(hit.tags))
+          .map((hit: any) => ({
           id: `pixabay-${hit.id}`,
           name: hit.tags ? String(hit.tags).split(',')[0].trim() : `Pixabay #${hit.id}`,
           previewUrl: hit.webformatURL || hit.previewURL,
@@ -124,7 +136,12 @@ export async function GET(request: NextRequest) {
         .filter((p) => {
           const info = p?.imageinfo?.[0];
           const mime = info?.mime || '';
-          return info?.url && (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp');
+          const title = String(p.title || '');
+          return (
+            info?.url &&
+            (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp') &&
+            !isRestrictedContent(title)
+          );
         })
         .map((p) => {
           const info = p.imageinfo[0];
