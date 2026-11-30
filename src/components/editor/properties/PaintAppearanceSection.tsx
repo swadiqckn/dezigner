@@ -544,7 +544,7 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
               <div className="pt-2 border-t border-slate-200/70 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-                    Procedural (Tile)
+                    Seamless Tile
                   </span>
                   <ToggleSwitch
                     checked={isProcedural}
@@ -554,7 +554,7 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
                         fillPatternScale: next ? patternScale : 1,
                       })
                     }
-                    label="Toggle procedural tiling"
+                    label="Toggle seamless tiling"
                   />
                 </div>
 

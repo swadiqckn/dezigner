@@ -59,6 +59,52 @@ function usePatternImage(src?: string): HTMLImageElement | null {
   return img;
 }
 
+const seamlessTileCache = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+
+function getSeamlessTileCanvas(img: HTMLImageElement): HTMLCanvasElement | HTMLImageElement {
+  if (typeof document === 'undefined') return img;
+  const cached = seamlessTileCache.get(img);
+  if (cached) return cached;
+
+  const maxQuad = 512;
+  const ratio = Math.min(1, maxQuad / Math.max(img.naturalWidth, img.naturalHeight));
+  const qw = Math.max(1, Math.round(img.naturalWidth * ratio));
+  const qh = Math.max(1, Math.round(img.naturalHeight * ratio));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = qw * 2;
+  canvas.height = qh * 2;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return img;
+
+  // Top-left (normal)
+  ctx.drawImage(img, 0, 0, qw, qh);
+
+  // Top-right (horizontally mirrored)
+  ctx.save();
+  ctx.translate(qw * 2, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(img, 0, 0, qw, qh);
+  ctx.restore();
+
+  // Bottom-left (vertically mirrored)
+  ctx.save();
+  ctx.translate(0, qh * 2);
+  ctx.scale(1, -1);
+  ctx.drawImage(img, 0, 0, qw, qh);
+  ctx.restore();
+
+  // Bottom-right (both axes mirrored)
+  ctx.save();
+  ctx.translate(qw * 2, qh * 2);
+  ctx.scale(-1, -1);
+  ctx.drawImage(img, 0, 0, qw, qh);
+  ctx.restore();
+
+  seamlessTileCache.set(img, canvas);
+  return canvas;
+}
+
 function getFillPatternProps(
   patternImg: HTMLImageElement | null,
   boxW: number,
@@ -77,12 +123,15 @@ function getFillPatternProps(
 
   if (procedural) {
     const scale = Math.max(0.05, patternScale || 1);
+    const seamlessImg = getSeamlessTileCanvas(patternImg);
+    const quadW = seamlessImg instanceof HTMLCanvasElement ? seamlessImg.width / 2 : patternImg.naturalWidth;
+    const effectiveScale = scale * (patternImg.naturalWidth / Math.max(1, quadW));
     return {
       fillPriority: 'pattern' as const,
-      fillPatternImage: patternImg,
+      fillPatternImage: seamlessImg as unknown as HTMLImageElement,
       fillPatternRepeat: 'repeat' as const,
-      fillPatternScaleX: scale,
-      fillPatternScaleY: scale,
+      fillPatternScaleX: effectiveScale,
+      fillPatternScaleY: effectiveScale,
       fillPatternX: centered ? -safeW / 2 + offsetX : offsetX,
       fillPatternY: centered ? -safeH / 2 + offsetY : offsetY,
     };
