@@ -5,7 +5,7 @@ import { useEditorStore } from '@/store/useEditorStore';
 import { SHAPE_PRESETS } from '@/constants/elements';
 import { FA_ICON_CATALOG, FaCategory } from '@/utils/fontAwesomeIcons';
 import * as Icons from 'lucide-react';
-import { Search } from 'lucide-react';
+import { Search, Loader2 } from 'lucide-react';
 
 const ICON_PAGE_SIZE = 60;
 const FA_CATEGORIES: ('all' | FaCategory)[] = ['all', 'solid', 'regular', 'brands'];
@@ -14,8 +14,61 @@ export default function ElementsPanel() {
   const { addLayer, width, height } = useEditorStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [iconCategory, setIconCategory] = useState<'all' | FaCategory>('all');
+  const [iconSource, setIconSource] = useState<'local' | 'iconify'>('local');
+  const [iconifyQuery, setIconifyQuery] = useState('award');
+  const [iconifyIcons, setIconifyIcons] = useState<string[]>([]);
+  const [iconifyLoading, setIconifyLoading] = useState(false);
+  const [addingIconifyId, setAddingIconifyId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ICON_PAGE_SIZE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const searchIconify = async (q: string) => {
+    setIconifyLoading(true);
+    try {
+      const res = await fetch(`/api/iconify?q=${encodeURIComponent(q.trim() || 'award')}&limit=36`);
+      if (res.ok) {
+        const data = await res.json();
+        setIconifyIcons(Array.isArray(data.icons) ? data.icons : []);
+      }
+    } catch {
+      // keep existing
+    } finally {
+      setIconifyLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (iconSource === 'iconify' && iconifyIcons.length === 0) {
+      searchIconify(iconifyQuery);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [iconSource]);
+
+  const handleAddIconify = async (iconId: string) => {
+    setAddingIconifyId(iconId);
+    try {
+      const res = await fetch(`/api/iconify?svg=${encodeURIComponent(iconId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.svg) return;
+      const cleanName = iconId.split(':')[1]?.replace(/[-_]/g, ' ') || iconId;
+      addLayer({
+        type: 'icon',
+        name: cleanName,
+        iconName: `iconify:${iconId}`,
+        svgString: data.svg,
+        fill: '#39216C',
+        stroke: '#39216C',
+        strokeWidth: 0,
+        x: Math.round(width / 2),
+        y: Math.round(height / 2),
+        width: 120,
+        height: 120,
+      } as any);
+    } finally {
+      setAddingIconifyId(null);
+    }
+  };
 
   const filteredIcons = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -140,90 +193,165 @@ export default function ElementsPanel() {
         </div>
       </div>
 
-      {/* Full Lucide Icon Library Section */}
+      {/* Icon Libraries (FontAwesome + Iconify) */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <h4 className="text-xs font-semibold text-slate-700">Lucide Icon Library</h4>
-          <span className="text-[10px] text-slate-400">{filteredIcons.length} icons</span>
-        </div>
-
-        <div className="relative mb-2">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search FontAwesome icons..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full text-xs pl-8 pr-3 py-2 bg-slate-100 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-purple-500 transition-colors"
-          />
-        </div>
-
-        <div className="flex items-center gap-1 mb-3">
-          {FA_CATEGORIES.map((cat) => (
+          <h4 className="text-xs font-semibold text-slate-700">Icon Library</h4>
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
             <button
-              key={cat}
               type="button"
-              onClick={() => setIconCategory(cat)}
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize transition-colors ${
-                iconCategory === cat
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              onClick={() => setIconSource('local')}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
+                iconSource === 'local' ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500'
               }`}
             >
-              {cat}
+              Built-in
             </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-4 gap-2">
-          {displayedIcons.map((item) => {
-            const [w, h, , , svgPathData] = item.definition.icon;
-            const paths = Array.isArray(svgPathData) ? svgPathData : [svgPathData];
-
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  addLayer({
-                    type: 'icon',
-                    name: item.name,
-                    iconName: item.id,
-                    fill: '#39216C',
-                    stroke: '#39216C',
-                    strokeWidth: 0,
-                    x: Math.round(width / 2),
-                    y: Math.round(height / 2),
-                    width: 100,
-                    height: 100,
-                  } as any);
-                }}
-                title={item.id}
-                className="p-2.5 bg-slate-50 hover:bg-purple-50 border border-slate-200 hover:border-purple-300 rounded-xl flex items-center justify-center group transition-all"
-              >
-                <svg
-                  viewBox={`0 0 ${w} ${h}`}
-                  className="w-5 h-5 text-slate-600 group-hover:text-purple-600 transition-colors"
-                  fill="currentColor"
-                >
-                  {paths.map((d, idx) => (
-                    <path key={idx} d={d} />
-                  ))}
-                </svg>
-              </button>
-            );
-          })}
-        </div>
-
-        {visibleCount < filteredIcons.length && (
-          <div ref={sentinelRef} className="pt-3 pb-2 text-center">
             <button
               type="button"
-              onClick={() => setVisibleCount((prev) => Math.min(filteredIcons.length, prev + ICON_PAGE_SIZE))}
-              className="text-[11px] font-bold text-purple-600 hover:text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg transition-colors"
+              onClick={() => setIconSource('iconify')}
+              className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
+                iconSource === 'iconify' ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500'
+              }`}
             >
-              Load more icons ({filteredIcons.length - visibleCount} remaining)
+              Iconify (200k+)
             </button>
           </div>
+        </div>
+
+        {iconSource === 'iconify' ? (
+          <div className="space-y-2.5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                searchIconify(iconifyQuery);
+              }}
+              className="flex gap-1.5"
+            >
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search 200,000+ Iconify icons..."
+                  value={iconifyQuery}
+                  onChange={(e) => setIconifyQuery(e.target.value)}
+                  className="w-full text-xs pl-8 pr-2.5 py-2 bg-slate-100 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-purple-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={iconifyLoading}
+                className="px-2.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl shrink-0"
+              >
+                {iconifyLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Go'}
+              </button>
+            </form>
+
+            <div className="grid grid-cols-4 gap-2">
+              {iconifyIcons.map((iconId) => {
+                const [prefix, name] = iconId.split(':');
+                const previewSrc = `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg?color=%23475569`;
+                return (
+                  <button
+                    key={iconId}
+                    type="button"
+                    disabled={addingIconifyId === iconId}
+                    onClick={() => handleAddIconify(iconId)}
+                    title={iconId}
+                    className="p-2.5 bg-slate-50 hover:bg-purple-50 border border-slate-200 hover:border-purple-300 rounded-xl flex items-center justify-center group transition-all"
+                  >
+                    {addingIconifyId === iconId ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-purple-600" />
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img src={previewSrc} alt={iconId} className="w-5 h-5 object-contain" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="relative mb-2">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search FontAwesome icons..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full text-xs pl-8 pr-3 py-2 bg-slate-100 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-purple-500 transition-colors"
+              />
+            </div>
+
+            <div className="flex items-center gap-1 mb-3">
+              {FA_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setIconCategory(cat)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize transition-colors ${
+                    iconCategory === cat
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              {displayedIcons.map((item) => {
+                const [w, h, , , svgPathData] = item.definition.icon;
+                const paths = Array.isArray(svgPathData) ? svgPathData : [svgPathData];
+
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      addLayer({
+                        type: 'icon',
+                        name: item.name,
+                        iconName: item.id,
+                        fill: '#39216C',
+                        stroke: '#39216C',
+                        strokeWidth: 0,
+                        x: Math.round(width / 2),
+                        y: Math.round(height / 2),
+                        width: 100,
+                        height: 100,
+                      } as any);
+                    }}
+                    title={item.id}
+                    className="p-2.5 bg-slate-50 hover:bg-purple-50 border border-slate-200 hover:border-purple-300 rounded-xl flex items-center justify-center group transition-all"
+                  >
+                    <svg
+                      viewBox={`0 0 ${w} ${h}`}
+                      className="w-5 h-5 text-slate-600 group-hover:text-purple-600 transition-colors"
+                      fill="currentColor"
+                    >
+                      {paths.map((d, idx) => (
+                        <path key={idx} d={d} />
+                      ))}
+                    </svg>
+                  </button>
+                );
+              })}
+            </div>
+
+            {visibleCount < filteredIcons.length && (
+              <div ref={sentinelRef} className="pt-3 pb-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => Math.min(filteredIcons.length, prev + ICON_PAGE_SIZE))}
+                  className="text-[11px] font-bold text-purple-600 hover:text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg transition-colors"
+                >
+                  Load more icons ({filteredIcons.length - visibleCount} remaining)
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

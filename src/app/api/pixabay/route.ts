@@ -8,72 +8,40 @@ export interface StockPhotoItem {
   tags: string;
   width?: number;
   height?: number;
-  source: 'pixabay' | 'curated';
+  source: 'pixabay' | 'wikimedia' | 'curated';
 }
 
 const CURATED_FALLBACK: StockPhotoItem[] = [
   {
     id: 'curated-1',
     name: 'Abstract Gradient Waves',
-    previewUrl: 'https://images.unsplash.com/photo-1557683316-973673baf926?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1557683316-973673baf926?w=1080&q=85',
+    previewUrl: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1557683316-973673baf926?w=400&q=80'),
+    url: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1557683316-973673baf926?w=1080&q=85'),
     tags: 'abstract gradient purple blue background',
     source: 'curated',
   },
   {
     id: 'curated-2',
     name: 'Minimalist Architecture',
-    previewUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1080&q=85',
+    previewUrl: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=400&q=80'),
+    url: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1080&q=85'),
     tags: 'architecture business office building modern',
     source: 'curated',
   },
   {
     id: 'curated-3',
     name: 'University Campus Graduation',
-    previewUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1080&q=85',
+    previewUrl: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=400&q=80'),
+    url: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1080&q=85'),
     tags: 'education graduation students university campus',
     source: 'curated',
   },
   {
     id: 'curated-4',
     name: 'Creative Workspace',
-    previewUrl: 'https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=1080&q=85',
+    previewUrl: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=400&q=80'),
+    url: '/api/image-proxy?url=' + encodeURIComponent('https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=1080&q=85'),
     tags: 'office workspace laptop desk technology',
-    source: 'curated',
-  },
-  {
-    id: 'curated-5',
-    name: 'Vibrant Nature Forest',
-    previewUrl: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1080&q=85',
-    tags: 'nature forest green sunlight landscape',
-    source: 'curated',
-  },
-  {
-    id: 'curated-6',
-    name: 'Warm Coffee Aesthetic',
-    previewUrl: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=1080&q=85',
-    tags: 'coffee food cafe lifestyle warm',
-    source: 'curated',
-  },
-  {
-    id: 'curated-7',
-    name: 'Concert Stage Lights',
-    previewUrl: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1080&q=85',
-    tags: 'event party concert festival celebration',
-    source: 'curated',
-  },
-  {
-    id: 'curated-8',
-    name: 'Portrait Studio Light',
-    previewUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&q=80',
-    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1080&q=85',
-    tags: 'people portrait fashion person face',
     source: 'curated',
   },
 ];
@@ -84,13 +52,14 @@ export async function GET(request: NextRequest) {
   const category = (searchParams.get('category') || '').trim();
   const perPage = Math.min(Number(searchParams.get('per_page') || 24), 40);
 
-  const apiKey = process.env.PIXABAY_API_KEY;
+  const headerKey = request.headers.get('x-pixabay-key')?.trim();
+  const apiKey = headerKey || process.env.PIXABAY_API_KEY;
 
   if (apiKey) {
     try {
       const params = new URLSearchParams({
         key: apiKey,
-        q: query || category || 'poster background',
+        q: query || (category !== 'all' ? category : '') || 'poster background',
         image_type: 'photo',
         safesearch: 'true',
         per_page: String(perPage),
@@ -100,7 +69,7 @@ export async function GET(request: NextRequest) {
       }
 
       const res = await fetch(`https://pixabay.com/api/?${params.toString()}`, {
-        next: { revalidate: 300 },
+        cache: 'no-store',
       });
 
       if (res.ok) {
@@ -120,25 +89,80 @@ export async function GET(request: NextRequest) {
           hits,
           total: data.totalHits ?? hits.length,
           configured: true,
+          provider: 'pixabay',
         });
       }
     } catch {
-      // Fall back to curated stock results below
+      // Fall through to free Wikimedia Commons search
     }
   }
 
-  const filterTerm = (query || (category && category !== 'all' ? category : '')).toLowerCase();
-  const filtered = filterTerm
-    ? CURATED_FALLBACK.filter(
-        (item) =>
-          item.name.toLowerCase().includes(filterTerm) ||
-          item.tags.toLowerCase().includes(filterTerm)
-      )
-    : CURATED_FALLBACK;
+  // Keyless free stock photo fallback via Wikimedia Commons API
+  const searchTerm = query || (category && category !== 'all' ? category : 'landscape architecture');
+  try {
+    const wikiParams = new URLSearchParams({
+      action: 'query',
+      generator: 'search',
+      gsrnamespace: '6',
+      gsrsearch: `${searchTerm} filetype:bitmap`,
+      gsrlimit: String(perPage),
+      prop: 'imageinfo',
+      iiprop: 'url|size|mime',
+      iiurlwidth: '480',
+      format: 'json',
+    });
+
+    const wikiRes = await fetch(`https://commons.wikimedia.org/w/api.php?${wikiParams.toString()}`, {
+      headers: { 'User-Agent': 'DezignerStudio/1.0 (https://dezigner.vercel.app)' },
+      next: { revalidate: 300 },
+    });
+
+    if (wikiRes.ok) {
+      const wikiData = await wikiRes.json();
+      const pages = Object.values(wikiData?.query?.pages || {}) as any[];
+      const hits: StockPhotoItem[] = pages
+        .filter((p) => {
+          const info = p?.imageinfo?.[0];
+          const mime = info?.mime || '';
+          return info?.url && (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp');
+        })
+        .map((p) => {
+          const info = p.imageinfo[0];
+          const cleanTitle = String(p.title || 'Stock Photo')
+            .replace(/^File:/i, '')
+            .replace(/\.[a-z0-9]+$/i, '')
+            .replace(/[_-]+/g, ' ')
+            .trim();
+          const thumb = info.thumburl || info.url;
+          return {
+            id: `wiki-${p.pageid}`,
+            name: cleanTitle.slice(0, 48),
+            previewUrl: `/api/image-proxy?url=${encodeURIComponent(thumb)}`,
+            url: `/api/image-proxy?url=${encodeURIComponent(info.url)}`,
+            tags: searchTerm,
+            width: info.width,
+            height: info.height,
+            source: 'wikimedia' as const,
+          };
+        });
+
+      if (hits.length > 0) {
+        return NextResponse.json({
+          hits,
+          total: hits.length,
+          configured: Boolean(apiKey),
+          provider: 'wikimedia',
+        });
+      }
+    }
+  } catch {
+    // Fall back to curated stock
+  }
 
   return NextResponse.json({
-    hits: filtered.length > 0 ? filtered : CURATED_FALLBACK,
-    total: filtered.length > 0 ? filtered.length : CURATED_FALLBACK.length,
+    hits: CURATED_FALLBACK,
+    total: CURATED_FALLBACK.length,
     configured: Boolean(apiKey),
+    provider: 'curated',
   });
 }

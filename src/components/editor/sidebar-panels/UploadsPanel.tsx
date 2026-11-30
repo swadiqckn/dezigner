@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
-import { UploadCloud, Link as LinkIcon, Image as ImageIcon, Sparkles, Search, Loader2 } from 'lucide-react';
+import { UploadCloud, Link as LinkIcon, Image as ImageIcon, Sparkles, Search, Loader2, KeyRound } from 'lucide-react';
 
 const STOCK_CATEGORIES = ['all', 'backgrounds', 'education', 'business', 'nature', 'technology', 'people'];
 
@@ -42,17 +42,24 @@ export default function UploadsPanel() {
   const [stockCategory, setStockCategory] = useState('all');
   const [stockResults, setStockResults] = useState<Array<{ id: string; name: string; previewUrl: string; url: string; source?: string }>>([]);
   const [stockLoading, setStockLoading] = useState(false);
+  const [stockProvider, setStockProvider] = useState<string>('pixabay');
+  const [pixabayKey, setPixabayKey] = useState<string>('');
+  const [showKeyInput, setShowKeyInput] = useState(false);
 
-  const fetchStockPhotos = async (q: string, category: string) => {
+  const fetchStockPhotos = async (q: string, category: string, customKey?: string) => {
     setStockLoading(true);
     try {
       const params = new URLSearchParams();
       if (q.trim()) params.set('q', q.trim());
       if (category && category !== 'all') params.set('category', category);
-      const res = await fetch(`/api/pixabay?${params.toString()}`);
+      const keyToUse = (customKey ?? pixabayKey).trim();
+      const res = await fetch(`/api/pixabay?${params.toString()}`, {
+        headers: keyToUse ? { 'x-pixabay-key': keyToUse } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         setStockResults(data.hits || []);
+        if (data.provider) setStockProvider(data.provider);
       }
     } catch {
       // keep existing results
@@ -62,7 +69,10 @@ export default function UploadsPanel() {
   };
 
   useEffect(() => {
-    fetchStockPhotos('', 'all');
+    const savedKey = typeof window !== 'undefined' ? window.localStorage.getItem('dezigner_pixabay_key') || '' : '';
+    if (savedKey) setPixabayKey(savedKey);
+    fetchStockPhotos('', 'all', savedKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleFiles = (files: FileList | null) => {
@@ -194,9 +204,47 @@ export default function UploadsPanel() {
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Free Stock Photos (Pixabay)</span>
+            <span>Free Stock ({stockProvider === 'pixabay' ? 'Pixabay' : 'Wikimedia'})</span>
           </h4>
+          <button
+            type="button"
+            onClick={() => setShowKeyInput((s) => !s)}
+            title="Set Pixabay API Key"
+            className={`p-1 rounded-lg border text-[10px] flex items-center gap-1 transition-colors ${
+              pixabayKey
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-purple-600'
+            }`}
+          >
+            <KeyRound className="w-3 h-3" />
+            <span>{pixabayKey ? 'Key Set' : 'API Key'}</span>
+          </button>
         </div>
+
+        {showKeyInput && (
+          <div className="flex gap-1.5">
+            <input
+              type="password"
+              placeholder="Paste free Pixabay API key..."
+              value={pixabayKey}
+              onChange={(e) => setPixabayKey(e.target.value)}
+              className="flex-1 text-[11px] px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-purple-600 outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.localStorage.setItem('dezigner_pixabay_key', pixabayKey.trim());
+                }
+                setShowKeyInput(false);
+                fetchStockPhotos(stockQuery, stockCategory, pixabayKey);
+              }}
+              className="px-2.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold rounded-xl shrink-0"
+            >
+              Save
+            </button>
+          </div>
+        )}
 
         <form
           onSubmit={(e) => {
