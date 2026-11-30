@@ -27,6 +27,45 @@ Every item in `layers[]` extends `BaseLayer`.
 | `selectable` | `boolean` | `true` | Set `false` to prevent canvas selection. |
 | `isTemplate` | `boolean` | `false` | Marks layer as a dynamic template variable. |
 | `templateId` | `string` | Optional | Variable key matched by CSV columns or `INJECT_TEMPLATE_VALUES` (e.g. `"student_name"`). |
+| `backdropBlur` | `number` | `0` | Frosted-glass blur in px (`0` to `40`) of the content behind the layer. Rendered on `"rect"` and `"circle"` layers. |
+| `fillGradient` | `FillGradient` | Optional | Gradient fill for text, `"rect"`, `"circle"`, `"star"`, `"polygon"`, `"path"` and `"badge"` layers. See [Gradient and texture fills](#gradient-and-texture-fills). |
+| `fillPatternSrc` | `string` | Optional | Image or SVG data URL used as a texture fill for shapes, paths, icons and text. Overrides `fillGradient` when both are set. |
+| `fillPatternProcedural` | `boolean` | `false` | When `true`, `fillPatternSrc` tiles as a seamless repeating pattern instead of stretching to cover the layer. |
+| `fillPatternScale` | `number` | `1` | Tile size multiplier used when `fillPatternProcedural` is `true`. |
+
+### Gradient and texture fills
+
+`fillGradient` has this shape:
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `type` | `"linear" \| "radial"` | Gradient type. Radial gradients start at the layer center. |
+| `angle` | `number` | Direction of a linear gradient in degrees (`0` to `360`). Ignored for radial gradients. |
+| `stops` | `Array<{ offset: number; color: string }>` | Color stops. `offset` runs from `0` to `1`. At least two stops are required. |
+
+```json
+{
+  "id": "banner-bg",
+  "name": "Banner Background",
+  "type": "rect",
+  "anchor": "top-left",
+  "x": 0,
+  "y": 0,
+  "width": 1080,
+  "height": 400,
+  "fill": "#7C3AED",
+  "fillGradient": {
+    "type": "linear",
+    "angle": 135,
+    "stops": [
+      { "offset": 0, "color": "#7C3AED" },
+      { "offset": 1, "color": "#EC4899" }
+    ]
+  }
+}
+```
+
+By default, a `fillPatternSrc` texture is scaled to cover the layer without repeating. Set `fillPatternProcedural` to `true` to tile it seamlessly, and use `fillPatternScale` to make the tiles smaller (below `1`) or larger (above `1`).
 
 ---
 
@@ -140,6 +179,35 @@ Render arbitrary vector paths (waves, crests, logos, dividers):
 ```
 
 - `cornerRadii`: Optional 4-corner tuple `[topLeft, topRight, bottomRight, bottomLeft]`.
+
+### Vector clipping (`clipShape`)
+
+Set `clipShape` to clip the image to a vector shape that fills the layer's `width` and `height`.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `type` | `"rect" \| "circle" \| "star" \| "polygon" \| "path"` | Clip shape. `"circle"` clips to an ellipse. |
+| `cornerRadius` | `number` | Corner radius in px for `"rect"`. |
+| `numPoints` | `number` | Number of points for `"star"` (defaults to `5`). |
+| `sides` | `number` | Number of sides for `"polygon"` (defaults to `3`). |
+| `shapeVariant` | `string` | For `"polygon"`, `"arrow"`, `"heart"` or `"cross"` clips to that built-in outline. |
+| `data` | `string` | SVG path data (`d` attribute) for `"path"`. |
+| `viewBox` | `[number, number, number, number]` | `[minX, minY, width, height]` of `data`, scaled to the layer size (defaults to `[0, 0, 100, 100]`). |
+
+```json
+{
+  "id": "photo-star",
+  "name": "Star Photo",
+  "type": "image",
+  "anchor": "top-left",
+  "src": "https://example.com/photo.jpg",
+  "x": 440,
+  "y": 300,
+  "width": 240,
+  "height": 240,
+  "clipShape": { "type": "star", "numPoints": 5 }
+}
+```
 
 ---
 
