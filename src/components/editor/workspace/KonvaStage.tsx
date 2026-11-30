@@ -279,7 +279,11 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
           ).length === 2;
         if (hasImgAndMask) {
           store.clipImageToShape();
-        } else if (selected.length === 1 && selected[0].type === 'image' && (selected[0] as any).clipShape) {
+        } else if (
+          selected.length === 1 &&
+          selected[0].type === 'image' &&
+          ((selected[0] as any).clippedToId || (selected[0] as any).clipShape)
+        ) {
           store.releaseImageClip(selected[0].id);
         }
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'j') {

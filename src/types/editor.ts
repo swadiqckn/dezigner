@@ -121,6 +121,7 @@ export interface ImageLayer extends BaseLayer {
     width: number;
     height: number;
   };
+  clippedToId?: string; // Live non-destructive clipping mask layer ID (Photoshop-style)
   clipShape?: {
     type: 'rect' | 'circle' | 'star' | 'polygon' | 'path' | 'text' | 'image';
     cornerRadius?: number;
