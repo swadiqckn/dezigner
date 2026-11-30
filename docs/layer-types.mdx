@@ -24,6 +24,10 @@ Every item in `layers[]` extends `BaseLayer`.
 | `anchor` | `AnchorPoint` | `"center"` | `"top-left"`, `"top-center"`, `"top-right"`, `"middle-left"`, `"center"`, `"middle-right"`, `"bottom-left"`, `"bottom-center"`, `"bottom-right"`. |
 | `opacity` | `number` | `1` | Opacity `0` to `1`. |
 | `blendMode` | `GlobalCompositeOperation` | `"source-over"` | Canvas blend mode (`"multiply"`, `"screen"`, `"overlay"`, etc.). |
+| `backdropBlur` | `number` | `0` | Frosted-glass background blur in px (`0`–`40`) for `rect` and `circle` layers. |
+| `fillPatternSrc` | `string` | optional | Image/SVG URL or data URI used as texture fill. |
+| `fillPatternProcedural` | `boolean` | `false` | When `true`, renders a seamless 2×2 mirrored tile (`repeat`). |
+| `fillPatternScale` | `number` | `1` | Scale multiplier (`0.1`–`3.0`) for seamless tiled textures. |
 | `visible` | `boolean` | `true` | Toggle visibility. |
 | `locked` | `boolean` | `false` | Prevent dragging/resizing in UI. |
 | `deletable` | `boolean` | `true` | Set `false` to protect ERP-injected layers from deletion. |
@@ -62,6 +66,8 @@ Every item in `layers[]` extends `BaseLayer`.
 | :--- | :--- | :--- |
 | `src` | `string` | Image URL or base64 data URI. |
 | `fit` | `"cover" \| "contain" \| "fill"` | Image crop/fit mode (defaults to `"cover"`). |
+| `crop` | `{ x, y, width, height }` | Source crop region for zoom & pan inside the image frame. |
+| `clippedToId` | `string` | Live non-destructive Photoshop-style clipping mask referencing another layer's `id` (`rect`, `circle`, `star`, `polygon`, `path`, `text`, or `image`). |
 | `cornerRadius` | `number` | Uniform corner radius in px. |
 | `cornerRadii` | `[number, number, number, number]` | Independent `[topLeft, topRight, bottomRight, bottomLeft]` radii. |
 | `stroke` / `strokeWidth` | `string` / `number` | Border color and thickness. |

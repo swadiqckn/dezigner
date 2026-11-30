@@ -292,7 +292,12 @@ export function parseSvgToLayers(svgText: string, fileName: string): ParsedSvgRe
     });
   }
 
-  return { title, width, height, layers };
+  return {
+    title,
+    width,
+    height,
+    layers: layers.map((l) => ({ ...l, anchor: l.anchor || 'top-left' })),
+  };
 }
 
 function rgbToHex(r: number, g: number, b: number): string {
@@ -548,6 +553,7 @@ export async function renderPdfToImages(file: File, maxPages = 8): Promise<Parse
     const bgLayer: NewLayerInput = {
       type: 'image',
       name: `${title}${pageCount > 1 ? ` - Page ${i}` : ''} (Background)`,
+      anchor: 'top-left',
       x: 0,
       y: 0,
       width: canvas.width,
@@ -568,6 +574,7 @@ export async function renderPdfToImages(file: File, maxPages = 8): Promise<Parse
       return {
         type: 'text',
         name: `${pagePrefix}${cleanText.slice(0, 26)}`,
+        anchor: 'top-left',
         x: span.x,
         y: span.y,
         width: Math.max(40, Math.round(span.width * 1.06)),

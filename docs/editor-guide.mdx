@@ -5,20 +5,22 @@ description: "Workspace layout, Smart-Object groups, per-word text styling, them
 
 ## Workspace Layout (Desktop)
 
-- **Top Header**: Project title, Undo/Redo, Canvas Size presets, **New**, **Open (`.dezign`)**, **Save** (browser cache + auto-save every 60s), **Preview**, and **Export**.
+- **Default Layout**: Both sidebars start collapsed for maximum canvas space, with **A4 Landscape (`3508 × 2480`)** on desktop and **Instagram Square (`1080 × 1080`)** on mobile/tablet. Browser page zoom and horizontal swipe Back/Forward navigation are locked so gestures control only the canvas.
+- **Top Header**: Project title, Undo/Redo, Canvas Size presets, **New** (with Sample Design Files tab), **Open (`.dezign`, `.json`, `.svg`, `.pdf`)**, **Save** (browser cache + auto-save every 60s), **Preview**, and **Export**.
 - **Left Tool Rail**:
   - **Text**: Headings, subheadings, body text, and curated font pairings.
-  - **Elements**: Geometric shapes and searchable FontAwesome Solid, Regular, and Brands icons.
-  - **Uploads**: Drag-and-drop or upload images.
+  - **Elements**: Geometric shapes, built-in FontAwesome icons, and **Iconify (200k+)** searchable vector icons with **Load More** pagination.
+  - **Uploads**: Drag-and-drop/URL uploads and **Free Stock Photos** (Pixabay API with optional browser key + keyless Wikimedia Commons fallback, 18+ keyword filter, and **Load More** pagination).
   - **Background**: Solid color, linear/radial gradients, or image backgrounds.
-  - **Layers**: Drag-and-drop reordering, collapsible Group accordions, Multi-Select, Group/Ungroup, and bottom action bar (Lock, Duplicate, Visibility, Rename, Export `.dzc`, Delete).
-  - **Bottom Utilities**: Theme switcher (**System** default / **Light** / **Dark**), Keyboard Shortcuts modal, and **ERP Integration** simulator.
+  - **Layers**: Drag-and-drop reordering, collapsible Group accordions, Multi-Select, Group/Ungroup, **Clip / Unclip** (Photoshop-style non-destructive clipping masks onto shapes, paths, text, or images), and bottom action bar.
+  - **New Project**: Quick-launch modal for blank presets or sample designs.
+  - **Bottom Desktop Controls**: Grid & Smart Guides toggles, Canvas Lock/Unlock, 5%-step Zoom (`+`/`-`/`Fit`), **Full Screen** expand/collapse toggle, Theme switcher (**System** / **Light** / **Dark**), Keyboard Shortcuts modal, and **ERP Integration** simulator.
 - **Right Tool Rail**:
-  - **Transform & Layout**: Size (`W`/`H`), Scale (`SX%`/`SY%`), aspect ratio lock, Circular Rotation dial + Anchor Point selector, Corner Radius (locked or 4-corner independent), 3×3 Move pad (center icon centers on canvas), Align to Selection / Canvas, and Layer Properties.
-  - **Paint & Appearance**: Opacity, Blend Mode, Fill Color (with 20-swatch history + HSV picker + Eyedropper), Border & Stroke toggle, Drop Shadow toggle.
-  - **Text & Typography**: Content editor with case toggle, **Word Styling** chips (style individual words differently), Font Family dropdown (expandable, live preview mode toggle, infinite scroll), Size & Weight, Style & Alignment, Letter Spacing & Line Height.
+  - **Bulk Editor** (top of right rail): CSV/Excel bulk generator with expandable drawer and Enter-to-next-cell table navigation.
+  - **Transform & Layout**: Size (`W`/`H`), Scale (`SX%`/`SY%`), aspect ratio lock, Circular Rotation dial + Anchor Point selector, Corner Radius, **Image Crop & Fit** (Cover/Contain/Fill, Crop Zoom, Pan X/Y, Release Clipping Mask), 3×3 Move pad, Align to Selection / Canvas, and Layer Properties.
+  - **Paint & Appearance**: Opacity, Blend Mode, **BG Blur** (`0`–`40` px frosted-glass blur on shapes), tabbed **Solid / Gradient / Texture** fill (with **Seamless Tile** 2×2 mirrored tiling + Texture Scale), outside **Border & Stroke**, and Drop Shadow.
+  - **Text & Typography**: Content editor with case toggle, **Word Styling** chips, Font Family dropdown, Size & Weight, Style & Alignment, Letter Spacing & Line Height.
   - **Template Variable**: Mark text or image layers as dynamic `{{templateId}}` variables.
-  - **Bulk Editor** (bottom of right rail): Open CSV bulk generator.
 
 ## Keyboard Shortcuts
 
@@ -28,15 +30,12 @@ description: "Workspace layout, Smart-Object groups, per-word text styling, them
 | `Ctrl/Cmd + X` | Cut selected layer(s) |
 | `Ctrl/Cmd + V` | Paste layer(s) or group(s) as independent copies |
 | `Ctrl/Cmd + Shift + V` | **Paste Style Only** onto selected layer(s) |
+| `Ctrl/Cmd + Alt + M` | **Clip / Unclip Image** to selected shape, path, text, or base image |
+| `Ctrl/Cmd + [` / `]` | Send Backward / Bring Forward (`+ Shift` for Back / Front) |
 | `Ctrl/Cmd + J` | Duplicate selected layer(s) |
 | `Ctrl/Cmd + G` | Group selected layers (select at least two) |
 | `Ctrl/Cmd + Shift + G` | Ungroup selected group(s) |
-| `Ctrl/Cmd + ]` | Bring layer forward |
-| `Ctrl/Cmd + [` | Send layer backward |
-| `Ctrl/Cmd + Shift + ]` | Bring layer to front |
-| `Ctrl/Cmd + Shift + [` | Send layer to back |
 | `Ctrl/Cmd + L` | Lock or unlock selected layer(s) |
-| `Ctrl/Cmd + Alt + M` | Clip an image to a selected vector shape, or release the clip on a clipped image |
 | `Ctrl/Cmd + Z` | Undo |
 | `Ctrl/Cmd + Y` / `Ctrl/Cmd + Shift + Z` | Redo |
 | `Ctrl/Cmd + A` | Select all layers |

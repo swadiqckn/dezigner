@@ -393,7 +393,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
       }
       pushSnapshot();
       set((state) => ({
-        layers: state.layers.filter((l) => l.id !== id),
+        layers: state.layers
+          .filter((l) => l.id !== id)
+          .map((l) =>
+            l.type === 'image' && (l as any).clippedToId === id
+              ? ({ ...l, clippedToId: undefined } as CanvasLayer)
+              : l
+          ),
         selectedLayerIds: state.selectedLayerIds.filter((selId) => selId !== id),
       }));
     },
@@ -409,7 +415,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
       pushSnapshot();
       set((state) => ({
-        layers: state.layers.filter((l) => !deletableSelectedIds.includes(l.id)),
+        layers: state.layers
+          .filter((l) => !deletableSelectedIds.includes(l.id))
+          .map((l) =>
+            l.type === 'image' && deletableSelectedIds.includes((l as any).clippedToId)
+              ? ({ ...l, clippedToId: undefined } as CanvasLayer)
+              : l
+          ),
         selectedLayerIds: state.selectedLayerIds.filter((id) => !deletableSelectedIds.includes(id)),
       }));
     },
@@ -594,45 +606,38 @@ export const useEditorStore = create<EditorState>((set, get) => {
     clipImageToShape: () => {
       const { layers, selectedLayerIds } = get();
       const selected = layers.filter((l) => selectedLayerIds.includes(l.id));
-      const imgLayer = selected.find((l) => l.type === 'image') as any;
-      const vectorLayer = selected.find((l) =>
-        ['rect', 'circle', 'star', 'polygon', 'path'].includes(l.type)
-      ) as any;
+      if (selected.length !== 2) return;
 
-      if (!imgLayer || !vectorLayer) return;
+      const imageLayers = selected.filter((l) => l.type === 'image') as any[];
+      let imgLayer: any = null;
+      let maskLayer: any = null;
+
+      if (imageLayers.length === 2) {
+        // Two images selected: bottom image is mask, top image is photo fill
+        maskLayer = imageLayers[0];
+        imgLayer = imageLayers[1];
+      } else if (imageLayers.length === 1) {
+        imgLayer = imageLayers[0];
+        maskLayer = selected.find((l) =>
+          ['rect', 'circle', 'star', 'polygon', 'path', 'text'].includes(l.type)
+        ) as any;
+      }
+
+      if (!imgLayer || !maskLayer) return;
       pushSnapshot();
 
-      const vb = getVisualBounds(vectorLayer);
-      const w = Math.max(20, Math.round(vb.width));
-      const h = Math.max(20, Math.round(vb.height));
-      const imgOff = getOffsetForAnchor(imgLayer.anchor, w, h);
+      // Keep BOTH layers (non-destructive Photoshop-style clipping mask):
+      // Attach clippedToId on imgLayer and ensure imgLayer sits right above maskLayer.
+      const updatedImg: CanvasLayer = {
+        ...imgLayer,
+        clippedToId: maskLayer.id,
+        clipShape: undefined,
+      } as CanvasLayer;
 
-      const clipShape: any = {
-        type: vectorLayer.type,
-        cornerRadius: vectorLayer.cornerRadius,
-        numPoints: vectorLayer.numPoints,
-        sides: vectorLayer.sides,
-        shapeVariant: vectorLayer.shapeVariant,
-        data: vectorLayer.data,
-        viewBox: vectorLayer.viewBox,
-      };
-
-      const nextLayers = layers
-        .filter((l) => l.id !== vectorLayer.id)
-        .map((l) =>
-          l.id === imgLayer.id
-            ? ({
-                ...l,
-                x: Math.round(vb.left + imgOff.x),
-                y: Math.round(vb.top + imgOff.y),
-                width: w,
-                height: h,
-                scaleX: 1,
-                scaleY: 1,
-                clipShape,
-              } as CanvasLayer)
-            : l
-        );
+      const withoutImg = layers.filter((l) => l.id !== imgLayer.id);
+      const maskIdx = withoutImg.findIndex((l) => l.id === maskLayer.id);
+      const nextLayers = [...withoutImg];
+      nextLayers.splice(maskIdx + 1, 0, updatedImg);
 
       set({
         layers: nextLayers,
@@ -647,7 +652,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
       pushSnapshot();
       set({
         layers: layers.map((l) =>
-          l.id === imageId ? ({ ...l, clipShape: undefined } as CanvasLayer) : l
+          l.id === imageId
+            ? ({ ...l, clippedToId: undefined, clipShape: undefined } as CanvasLayer)
+            : l
         ),
       });
     },
@@ -722,11 +729,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     zoomIn: () => {
-      set((state) => ({ zoom: Math.min(3, Number((state.zoom + 0.1).toFixed(2))) }));
+      set((state) => ({ zoom: Math.min(3, Number((state.zoom + 0.05).toFixed(2))) }));
     },
 
     zoomOut: () => {
-      set((state) => ({ zoom: Math.max(0.1, Number((state.zoom - 0.1).toFixed(2))) }));
+      set((state) => ({ zoom: Math.max(0.05, Number((state.zoom - 0.05).toFixed(2))) }));
     },
 
     recordRecentColor: (hex) => {

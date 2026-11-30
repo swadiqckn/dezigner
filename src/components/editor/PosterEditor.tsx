@@ -101,6 +101,7 @@ export default function PosterEditor() {
       }
 
       // C. Restore from browser cache if nothing external (and no PWA launchQueue file) loaded
+      let restoredFromCache = false;
       if (!loadedExternal && !(window as any).__dezignerLaunchedWithFile) {
         const cached = await loadProjectFromCache();
         if (
@@ -109,6 +110,17 @@ export default function PosterEditor() {
           Array.isArray(cached.layers)
         ) {
           loadWorkFile(cached);
+          restoredFromCache = true;
+        }
+      }
+
+      // Fresh load default size: A4 Landscape on desktop, Square on mobile/tablet
+      if (!loadedExternal && !restoredFromCache && !(window as any).__dezignerLaunchedWithFile) {
+        const isDesktop = window.innerWidth >= 1024;
+        if (isDesktop) {
+          useEditorStore.getState().setCanvasSize(3508, 2480, 'A4 Landscape');
+        } else {
+          useEditorStore.getState().setCanvasSize(1080, 1080, 'Instagram Square');
         }
       }
 

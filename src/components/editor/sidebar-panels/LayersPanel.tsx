@@ -27,6 +27,7 @@ import {
   ChevronRight,
   ChevronDown,
   Scissors,
+  CornerDownRight,
 } from 'lucide-react';
 import { CanvasLayer, GroupLayer, ImageLayer } from '@/types/editor';
 
@@ -131,11 +132,16 @@ export default function LayersPanel() {
   const canClipImage =
     selectedLayers.length === 2 &&
     selectedLayers.some((l) => l.type === 'image') &&
-    selectedLayers.some((l) => ['rect', 'circle', 'triangle', 'star', 'polygon'].includes(l.type));
+    selectedLayers.filter((l) =>
+      ['rect', 'circle', 'triangle', 'star', 'polygon', 'path', 'text', 'image'].includes(l.type)
+    ).length === 2;
   const clippedImage =
     selectedLayers.length === 1 &&
     selectedLayers[0].type === 'image' &&
-    Boolean((selectedLayers[0] as ImageLayer).clipShape)
+    Boolean(
+      (selectedLayers[0] as ImageLayer).clippedToId ||
+        (selectedLayers[0] as ImageLayer).clipShape
+    )
       ? (selectedLayers[0] as ImageLayer)
       : null;
 
@@ -335,6 +341,15 @@ export default function LayersPanel() {
                     ) : null}
 
                     {getLayerIcon(item)}
+                    {item.type === 'image' && Boolean((item as ImageLayer).clippedToId) && (
+                      <span
+                        title="Clipped to layer below (Photoshop-style mask)"
+                        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-purple-100 text-purple-700 text-[9px] font-bold shrink-0"
+                      >
+                        <CornerDownRight className="w-2.5 h-2.5" />
+                        Clip
+                      </span>
+                    )}
 
                     {isEditing ? (
                       <input

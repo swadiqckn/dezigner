@@ -271,12 +271,19 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
       } else if (cmdOrCtrl && e.altKey && e.key.toLowerCase() === 'm') {
         e.preventDefault();
         const selected = layers.filter((l) => selectedLayerIds.includes(l.id));
-        const hasImgAndShape =
+        const hasImgAndMask =
+          selected.length === 2 &&
           selected.some((l) => l.type === 'image') &&
-          selected.some((l) => ['rect', 'circle', 'star', 'polygon', 'path'].includes(l.type));
-        if (hasImgAndShape) {
+          selected.filter((l) =>
+            ['rect', 'circle', 'star', 'polygon', 'path', 'text', 'image'].includes(l.type)
+          ).length === 2;
+        if (hasImgAndMask) {
           store.clipImageToShape();
-        } else if (selected.length === 1 && selected[0].type === 'image' && (selected[0] as any).clipShape) {
+        } else if (
+          selected.length === 1 &&
+          selected[0].type === 'image' &&
+          ((selected[0] as any).clippedToId || (selected[0] as any).clipShape)
+        ) {
           store.releaseImageClip(selected[0].id);
         }
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'j') {

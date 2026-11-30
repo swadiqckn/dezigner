@@ -290,13 +290,15 @@ export default function TransformLayoutSection({ layer, onChange }: TransformLay
               </div>
             )}
 
-            {img.clipShape && (
+            {(img.clippedToId || img.clipShape) && (
               <button
                 type="button"
-                onClick={() => onChange({ clipShape: undefined } as Partial<ImageLayer>)}
+                onClick={() =>
+                  onChange({ clippedToId: undefined, clipShape: undefined } as Partial<ImageLayer>)
+                }
                 className="w-full py-1.5 px-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-[11px] font-bold transition-colors"
               >
-                Release Vector Clip ({img.clipShape.type})
+                Release Clipping Mask
               </button>
             )}
           </div>
