@@ -113,23 +113,13 @@ export default function EditorHeader() {
     if (lower.endsWith('.pdf')) {
       try {
         const parsed = await renderPdfToImages(file);
-        const pdfLayers: NewLayerInput[] = parsed.pages.map((page, idx) => ({
-          type: 'image',
-          name: `${parsed.title} - Page ${page.pageNumber}`,
-          x: idx * 24,
-          y: idx * 24,
-          width: page.width,
-          height: page.height,
-          rotation: 0,
-          opacity: 1,
-          visible: true,
-          locked: false,
-          blendMode: 'source-over',
-          src: page.dataUrl,
-          fit: 'contain',
-          naturalWidth: page.width,
-          naturalHeight: page.height,
-        }));
+        const pdfLayers: NewLayerInput[] = parsed.pages.flatMap((page, idx) =>
+          page.layers.map((layer) => ({
+            ...layer,
+            x: layer.x + idx * 24,
+            y: layer.y + idx * 24,
+          }))
+        );
         setPendingImport({
           kind: 'pdf',
           title: parsed.title,
