@@ -105,9 +105,52 @@ export default function ThemeAndPwaProvider() {
       });
     }
 
+    // Disable browser/webapp zoom (Ctrl+Wheel, Ctrl+ +/-/0, Safari pinch gestures)
+    // and horizontal swipe history navigation (Back/Forward) without stopping
+    // propagation so CanvasWorkspace's own canvas zoom/pan continues working.
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        return;
+      }
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 0) {
+        let el = e.target as HTMLElement | null;
+        let canScrollX = false;
+        while (el && el !== document.documentElement) {
+          if (el.scrollWidth > el.clientWidth + 1) {
+            const overflowX = window.getComputedStyle(el).overflowX;
+            if (overflowX === 'auto' || overflowX === 'scroll') {
+              canScrollX = true;
+              break;
+            }
+          }
+          el = el.parentElement;
+        }
+        if (!canScrollX) {
+          e.preventDefault();
+        }
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) {
+        e.preventDefault();
+      }
+    };
+    const preventGesture = (e: Event) => {
+      e.preventDefault();
+    };
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('keydown', handleKeyDown, { passive: false });
+    window.addEventListener('gesturestart', preventGesture, { passive: false });
+    window.addEventListener('gesturechange', preventGesture, { passive: false });
+
     return () => {
       mq.removeEventListener?.('change', handleSystemChange);
       window.removeEventListener(THEME_CHANGE_EVENT, sync);
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('gesturestart', preventGesture);
+      window.removeEventListener('gesturechange', preventGesture);
     };
   }, []);
 

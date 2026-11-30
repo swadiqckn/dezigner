@@ -266,8 +266,8 @@ export default function CanvasWorkspace({ onStageReady }: CanvasWorkspaceProps) 
         <KonvaStageDynamic onStageReady={onStageReady} />
       </div>
 
-      {/* Bottom Floating Status Bar (Desktop & Tablet) */}
-      <div className="hidden sm:flex absolute bottom-3 md:bottom-4 left-3 md:left-4 z-20 items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200 text-xs text-slate-600 font-medium">
+      {/* Bottom Floating Status Bar (Tablet only — moved to left tool rail on Desktop) */}
+      <div className="hidden sm:flex md:hidden absolute bottom-3 left-3 z-20 items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200 text-xs text-slate-600 font-medium">
         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
         <span className="text-slate-900 font-semibold truncate max-w-[120px]">{presetName}</span>
         <span className="text-slate-400">•</span>
@@ -381,13 +381,13 @@ export default function CanvasWorkspace({ onStageReady }: CanvasWorkspaceProps) 
         </div>
       )}
 
-      {/* Floating Canvas Lock & Zoom Controls (Positioned at bottom with Collapsible Arrow Toggle) */}
+      {/* Floating Canvas Lock & Zoom Controls (Mobile & Tablet only — moved to left tool rail on Desktop) */}
       <div 
-        className={`absolute ${
+        className={`md:hidden absolute ${
           selectedLayerIds.length > 0 || isMobileTextTemplatesOpen
-            ? 'bottom-16 md:bottom-4'
-            : 'bottom-3 md:bottom-4'
-        } right-2 md:right-4 z-30 transition-all duration-200`}
+            ? 'bottom-16'
+            : 'bottom-3'
+        } right-2 z-30 transition-all duration-200`}
       >
         {isZoomCollapsed ? (
           /* Collapsed Mini-Pill (Up Arrow Toggle) */

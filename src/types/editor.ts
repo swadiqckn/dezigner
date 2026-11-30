@@ -121,14 +121,26 @@ export interface ImageLayer extends BaseLayer {
     width: number;
     height: number;
   };
+  clippedToId?: string; // Live non-destructive clipping mask layer ID (Photoshop-style)
   clipShape?: {
-    type: 'rect' | 'circle' | 'star' | 'polygon' | 'path';
+    type: 'rect' | 'circle' | 'star' | 'polygon' | 'path' | 'text' | 'image';
     cornerRadius?: number;
     numPoints?: number;
     sides?: number;
     shapeVariant?: string;
     data?: string;
     viewBox?: [number, number, number, number];
+    // Text mask fields
+    text?: string;
+    fontSize?: number;
+    fontFamily?: string;
+    fontWeight?: string;
+    fontStyle?: string;
+    textAlign?: 'left' | 'center' | 'right';
+    letterSpacing?: number;
+    lineHeight?: number;
+    // Image mask field
+    maskSrc?: string;
   };
 }
 

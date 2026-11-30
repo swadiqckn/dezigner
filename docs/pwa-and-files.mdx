@@ -12,10 +12,11 @@ Dezigner ships with a Web App Manifest (`/manifest.webmanifest`), Service Worker
 2. Click the **Install** icon in the browser address bar.
 3. Dezigner opens in its own app window and automatically follows your OS Dark/Light theme (or your chosen override).
 
-## Opening `.dezign` and `.dzc` Files
+## Opening `.dezign`, `.dzc`, `.svg`, and `.pdf` Files
 
-The PWA registers `file_handlers` for both extensions:
-- **`.dezign`**: Full project file — loaded via `loadWorkFile()`.
+- **`.dezign` / `.json`**: Full project file — loaded via `loadWorkFile()`.
 - **`.dzc`**: Reusable design component — imported onto the current canvas via `importComponentFile()`.
+- **`.svg`**: Parsed client-side into editable vector/text/image layers (with complex `<path>` graphics preserved cleanly). Prompts to **Open as New Document** or **Import into Current Project**.
+- **`.pdf`**: Rendered client-side via `pdfjs-dist`, extracting editable **Text** layers (with matched position, font size, weight, style, and sampled color) and inpainting text out of the background image layer. Prompts to **Open as New Document** or **Import into Current Project**.
 
 When you double-click a `.dezign` or `.dzc` file in Windows Explorer / macOS Finder and choose **Dezigner**, `window.launchQueue` reads the file and loads it directly (skipping the auto-saved cache restore so your opened file is never overwritten).

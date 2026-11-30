@@ -42,17 +42,31 @@ export default function UploadsPanel() {
   const [stockCategory, setStockCategory] = useState('all');
   const [stockResults, setStockResults] = useState<Array<{ id: string; name: string; previewUrl: string; url: string; source?: string }>>([]);
   const [stockLoading, setStockLoading] = useState(false);
+  const [stockLoadingMore, setStockLoadingMore] = useState(false);
+  const [stockPage, setStockPage] = useState(1);
+  const [stockHasMore, setStockHasMore] = useState(false);
   const [stockProvider, setStockProvider] = useState<string>('pixabay');
   const [stockBlockedMessage, setStockBlockedMessage] = useState<string | null>(null);
   const [pixabayKey, setPixabayKey] = useState<string>('');
   const [showKeyInput, setShowKeyInput] = useState(false);
 
-  const fetchStockPhotos = async (q: string, category: string, customKey?: string) => {
-    setStockLoading(true);
+  const fetchStockPhotos = async (
+    q: string,
+    category: string,
+    customKey?: string,
+    pageNum = 1,
+    append = false
+  ) => {
+    if (append) {
+      setStockLoadingMore(true);
+    } else {
+      setStockLoading(true);
+    }
     try {
       const params = new URLSearchParams();
       if (q.trim()) params.set('q', q.trim());
       if (category && category !== 'all') params.set('category', category);
+      params.set('page', String(pageNum));
       const keyToUse = (customKey ?? pixabayKey).trim();
       const res = await fetch(`/api/pixabay?${params.toString()}`, {
         headers: keyToUse ? { 'x-pixabay-key': keyToUse } : undefined,
@@ -62,9 +76,17 @@ export default function UploadsPanel() {
         if (data.blocked) {
           setStockBlockedMessage(data.message || '18+ or explicit keywords are restricted.');
           setStockResults([]);
+          setStockHasMore(false);
         } else {
           setStockBlockedMessage(null);
-          setStockResults(data.hits || []);
+          const incoming: Array<{ id: string; name: string; previewUrl: string; url: string; source?: string }> = data.hits || [];
+          setStockResults((prev) => {
+            if (!append) return incoming;
+            const seen = new Set(prev.map((p) => p.id));
+            return [...prev, ...incoming.filter((item) => !seen.has(item.id))];
+          });
+          setStockPage(pageNum);
+          setStockHasMore(Boolean(data.hasMore));
         }
         if (data.provider) setStockProvider(data.provider);
       }
@@ -72,6 +94,7 @@ export default function UploadsPanel() {
       // keep existing results
     } finally {
       setStockLoading(false);
+      setStockLoadingMore(false);
     }
   };
 
@@ -304,35 +327,59 @@ export default function UploadsPanel() {
             {stockBlockedMessage}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            {(stockResults.length > 0
-              ? stockResults
-              : uploadedImages.map((img, i) => ({
-                  id: `local-${i}`,
-                  name: img.name,
-                  previewUrl: img.url,
-                  url: img.url,
-                }))
-            ).map((img) => (
-              <div
-                key={img.id}
-                onClick={() => insertImage(img.url, img.name)}
-                className="group relative h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-purple-500 hover:shadow-md cursor-pointer transition-all"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img.previewUrl}
-                  alt={img.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
-                  <span className="text-[10px] text-white font-semibold text-center line-clamp-2">
-                    + Add to Canvas
-                  </span>
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {(stockResults.length > 0
+                ? stockResults
+                : uploadedImages.map((img, i) => ({
+                    id: `local-${i}`,
+                    name: img.name,
+                    previewUrl: img.url,
+                    url: img.url,
+                  }))
+              ).map((img) => (
+                <div
+                  key={img.id}
+                  onClick={() => insertImage(img.url, img.name)}
+                  className="group relative h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-purple-500 hover:shadow-md cursor-pointer transition-all"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.previewUrl}
+                    alt={img.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
+                    <span className="text-[10px] text-white font-semibold text-center line-clamp-2">
+                      + Add to Canvas
+                    </span>
+                  </div>
                 </div>
+              ))}
+            </div>
+
+            {stockHasMore && stockResults.length > 0 && (
+              <div className="pt-2 pb-1 text-center">
+                <button
+                  type="button"
+                  disabled={stockLoadingMore}
+                  onClick={() =>
+                    fetchStockPhotos(stockQuery, stockCategory, pixabayKey, stockPage + 1, true)
+                  }
+                  className="w-full py-2 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  {stockLoadingMore ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Loading more...</span>
+                    </>
+                  ) : (
+                    <span>Load More Photos</span>
+                  )}
+                </button>
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </div>
 

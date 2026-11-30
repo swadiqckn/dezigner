@@ -438,6 +438,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
           <RenderImageLayer
             ref={ref as React.Ref<Konva.Image>}
             layer={layer as ImageLayer}
+            allLayers={allLayers}
             isDraggable={isDraggable}
             onSelect={onSelect}
             onTransformEnd={handleTransformEnd}
@@ -1193,14 +1194,57 @@ const RenderImageLayer = React.forwardRef<
   Konva.Image,
   {
     layer: ImageLayer;
+    allLayers?: CanvasLayer[];
     isDraggable: boolean;
     onSelect: (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => void;
     onTransformEnd: (e: Konva.KonvaEventObject<Event>) => void;
     onDragMove?: (e: Konva.KonvaEventObject<DragEvent>) => void;
     onDragEnd?: (e: Konva.KonvaEventObject<DragEvent>) => void;
   }
->(({ layer, isDraggable, onSelect, onTransformEnd, onDragMove, onDragEnd }, ref) => {
+>(({ layer, allLayers, isDraggable, onSelect, onTransformEnd, onDragMove, onDragEnd }, ref) => {
   const [imageObj, setImageObj] = useState<HTMLImageElement | null>(null);
+  const [maskImageObj, setMaskImageObj] = useState<HTMLImageElement | null>(null);
+  const [maskedCanvas, setMaskedCanvas] = useState<HTMLCanvasElement | null>(null);
+
+  const liveMask = layer.clippedToId
+    ? allLayers?.find((l) => l.id === layer.clippedToId)
+    : undefined;
+
+  const liveMaskSrc =
+    liveMask?.type === 'image'
+      ? (liveMask as ImageLayer).src
+      : layer.clipShape?.type === 'image'
+      ? layer.clipShape.maskSrc
+      : undefined;
+
+  useEffect(() => {
+    const maskSrc = liveMaskSrc;
+    if (!maskSrc) {
+      setMaskImageObj(null);
+      return;
+    }
+    let cancelled = false;
+    const isExternalUrl = /^https?:\/\//i.test(maskSrc);
+    const img = new window.Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      if (!cancelled) setMaskImageObj(img);
+    };
+    img.onerror = () => {
+      if (isExternalUrl && !cancelled) {
+        const proxied = new window.Image();
+        proxied.crossOrigin = 'Anonymous';
+        proxied.onload = () => {
+          if (!cancelled) setMaskImageObj(proxied);
+        };
+        proxied.src = `/api/image-proxy?url=${encodeURIComponent(maskSrc)}`;
+      }
+    };
+    img.src = maskSrc;
+    return () => {
+      cancelled = true;
+    };
+  }, [liveMaskSrc]);
 
   useEffect(() => {
     if (!layer.src) return;
@@ -1268,6 +1312,347 @@ const RenderImageLayer = React.forwardRef<
   const clip = layer.clipShape;
   const w = layer.width || 100;
   const h = layer.height || 100;
+
+  // Resolve live mask geometry when clippedToId is active (Photoshop-style)
+  const maskW = liveMask ? Math.max(1, (liveMask.width || 100) * (liveMask.scaleX ?? 1)) : w;
+  const maskH = liveMask
+    ? Math.max(
+        1,
+        (liveMask.height || (liveMask.type === 'text' ? (liveMask as TextLayer).fontSize * 1.3 : 100)) *
+          (liveMask.scaleY ?? 1)
+      )
+    : h;
+  const maskOff = liveMask
+    ? getOffsetForAnchor(liveMask.anchor, liveMask.width || 100, liveMask.height || (liveMask.type === 'text' ? (liveMask as TextLayer).fontSize * 1.3 : 100))
+    : { x: 0, y: 0 };
+  const maskLeft = liveMask ? liveMask.x - maskOff.x * (liveMask.scaleX ?? 1) : layer.x - imgOffset.x;
+  const maskTop = liveMask ? liveMask.y - maskOff.y * (liveMask.scaleY ?? 1) : layer.y - imgOffset.y;
+
+  const isCompositeMask =
+    (liveMask &&
+      (liveMask.type === 'text' ||
+        liveMask.type === 'image' ||
+        liveMask.type === 'path' ||
+        (liveMask.type === 'polygon' && Boolean((liveMask as ShapeLayer).shapeVariant)))) ||
+    (!liveMask &&
+      clip &&
+      (clip.type === 'text' ||
+        clip.type === 'image' ||
+        clip.type === 'path' ||
+        (clip.type === 'polygon' && Boolean(clip.shapeVariant))));
+
+  useEffect(() => {
+    if (!isCompositeMask || !imageObj) {
+      setMaskedCanvas(null);
+      return;
+    }
+    const maskKind = liveMask ? liveMask.type : clip?.type;
+    if (maskKind === 'image' && !maskImageObj) {
+      setMaskedCanvas(null);
+      return;
+    }
+
+    const txtSource = liveMask?.type === 'text' ? (liveMask as TextLayer) : null;
+    const fFamily = txtSource ? txtSource.fontFamily : clip?.fontFamily || 'Inter, sans-serif';
+    if (maskKind === 'text' && fFamily) {
+      loadGoogleFont(fFamily);
+    }
+
+    const targetW = liveMask ? maskW : w;
+    const targetH = liveMask ? maskH : h;
+    const scaleFactor = Math.min(2, Math.max(1, 1200 / Math.max(targetW, targetH, 1)));
+    const cw = Math.max(1, Math.round(targetW * scaleFactor));
+    const ch = Math.max(1, Math.round(targetH * scaleFactor));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(scaleFactor, scaleFactor);
+
+    if (maskKind === 'text') {
+      const fSize = (txtSource ? txtSource.fontSize : clip?.fontSize || 48) * (liveMask?.scaleY ?? 1);
+      const fWeight = txtSource ? txtSource.fontWeight || '700' : clip?.fontWeight || '700';
+      const fStyle = txtSource ? txtSource.fontStyle || 'normal' : clip?.fontStyle || 'normal';
+      const lHeight = txtSource ? txtSource.lineHeight || 1.15 : clip?.lineHeight || 1.15;
+      const rawAlign = txtSource ? txtSource.textAlign || 'center' : clip?.textAlign || 'center';
+      const align: CanvasTextAlign = rawAlign === 'justify' ? 'left' : rawAlign;
+      const textStr = txtSource ? txtSource.text || 'TEXT' : clip?.text || 'TEXT';
+
+      ctx.font = `${fStyle} ${fWeight} ${fSize}px ${fFamily}`;
+      ctx.fillStyle = '#000000';
+      ctx.textBaseline = 'top';
+      ctx.textAlign = align;
+
+      const rawLines = textStr.split('\n');
+      const lines: string[] = [];
+      for (const rawLine of rawLines) {
+        const words = rawLine.split(/\s+/);
+        let current = '';
+        for (const word of words) {
+          const test = current ? `${current} ${word}` : word;
+          if (ctx.measureText(test).width > targetW && current) {
+            lines.push(current);
+            current = word;
+          } else {
+            current = test;
+          }
+        }
+        lines.push(current);
+      }
+
+      const drawX = align === 'center' ? targetW / 2 : align === 'right' ? targetW : 0;
+      const lineH = fSize * lHeight;
+      lines.forEach((lineText, idx) => {
+        ctx.fillText(lineText, drawX, idx * lineH);
+      });
+    } else if (maskKind === 'image' && maskImageObj) {
+      ctx.drawImage(maskImageObj, 0, 0, targetW, targetH);
+    } else if (maskKind === 'path' || maskKind === 'polygon') {
+      const pathMap: Record<string, string> = {
+        arrow: 'M 0 35 L 60 35 L 60 15 L 100 50 L 60 85 L 60 65 L 0 65 Z',
+        heart: 'M 50 90 C 20 70 0 50 0 28 C 0 12 13 0 28 0 C 38 0 46 6 50 14 C 54 6 62 0 72 0 C 87 0 100 12 100 28 C 100 50 80 70 50 90 Z',
+        cross: 'M 35 0 L 65 0 L 65 35 L 100 35 L 100 65 L 65 65 L 65 100 L 35 100 L 35 65 L 0 65 L 0 35 L 35 35 Z',
+      };
+      const pSource = liveMask as PathLayer | undefined;
+      const sSource = liveMask as ShapeLayer | undefined;
+      const variant = sSource ? sSource.shapeVariant : clip?.shapeVariant;
+      const d = (pSource?.data ?? clip?.data) || (variant ? pathMap[variant] : '');
+      const vb = (pSource?.viewBox ?? clip?.viewBox) || [0, 0, 100, 100];
+      if (d && typeof Path2D !== 'undefined') {
+        ctx.save();
+        ctx.scale(targetW / Math.max(1, vb[2] || 100), targetH / Math.max(1, vb[3] || 100));
+        ctx.translate(-(vb[0] || 0), -(vb[1] || 0));
+        ctx.fillStyle = '#000000';
+        ctx.fill(new Path2D(d));
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, targetW, targetH);
+      }
+    }
+
+    ctx.globalCompositeOperation = 'source-in';
+
+    if (liveMask) {
+      const imgLeft = layer.x - imgOffset.x * (layer.scaleX ?? 1);
+      const imgTop = layer.y - imgOffset.y * (layer.scaleY ?? 1);
+      const relX = imgLeft - maskLeft;
+      const relY = imgTop - maskTop;
+      const drawW = w * (layer.scaleX ?? 1);
+      const drawH = h * (layer.scaleY ?? 1);
+      ctx.save();
+      ctx.translate(relX + drawW / 2, relY + drawH / 2);
+      ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+      ctx.translate(-drawW / 2, -drawH / 2);
+      if (computedCrop) {
+        ctx.drawImage(
+          imageObj,
+          computedCrop.x,
+          computedCrop.y,
+          computedCrop.width,
+          computedCrop.height,
+          0,
+          0,
+          drawW,
+          drawH
+        );
+      } else {
+        ctx.drawImage(imageObj, 0, 0, drawW, drawH);
+      }
+      ctx.restore();
+    } else if (computedCrop) {
+      ctx.drawImage(
+        imageObj,
+        computedCrop.x,
+        computedCrop.y,
+        computedCrop.width,
+        computedCrop.height,
+        0,
+        0,
+        targetW,
+        targetH
+      );
+    } else {
+      ctx.drawImage(imageObj, 0, 0, targetW, targetH);
+    }
+    ctx.restore();
+    setMaskedCanvas(canvas);
+  }, [
+    isCompositeMask,
+    liveMask,
+    clip,
+    imageObj,
+    maskImageObj,
+    w,
+    h,
+    maskW,
+    maskH,
+    maskLeft,
+    maskTop,
+    layer.x,
+    layer.y,
+    layer.scaleX,
+    layer.scaleY,
+    layer.rotation,
+    imgOffset.x,
+    imgOffset.y,
+    computedCrop?.x,
+    computedCrop?.y,
+    computedCrop?.width,
+    computedCrop?.height,
+  ]);
+
+  if (isCompositeMask) {
+    if (liveMask) {
+      return (
+        <>
+          <KonvaImage
+            listening={false}
+            image={(maskedCanvas || undefined) as HTMLImageElement | undefined}
+            x={maskLeft}
+            y={maskTop}
+            width={maskW}
+            height={maskH}
+            rotation={liveMask.rotation || 0}
+            opacity={layer.opacity ?? 1}
+            globalCompositeOperation={layer.blendMode || 'source-over'}
+          />
+          <KonvaImage
+            ref={ref}
+            id={layer.id}
+            name={layer.id}
+            image={imageObj || undefined}
+            x={layer.x}
+            y={layer.y}
+            width={w}
+            height={h}
+            offsetX={imgOffset.x}
+            offsetY={imgOffset.y}
+            scaleX={layer.scaleX ?? 1}
+            scaleY={layer.scaleY ?? 1}
+            rotation={layer.rotation || 0}
+            opacity={0.001}
+            draggable={isDraggable}
+            onClick={onSelect}
+            onTap={onSelect}
+            onTransformEnd={onTransformEnd}
+            onDragMove={onDragMove}
+            onDragEnd={onDragEnd}
+          />
+        </>
+      );
+    }
+
+    return (
+      <KonvaImage
+        ref={ref}
+        id={layer.id}
+        name={layer.id}
+        image={(maskedCanvas || imageObj || undefined) as HTMLImageElement | undefined}
+        x={layer.x}
+        y={layer.y}
+        width={w}
+        height={h}
+        offsetX={imgOffset.x}
+        offsetY={imgOffset.y}
+        scaleX={layer.scaleX ?? 1}
+        scaleY={layer.scaleY ?? 1}
+        rotation={layer.rotation || 0}
+        opacity={layer.opacity ?? 1}
+        globalCompositeOperation={layer.blendMode || 'source-over'}
+        draggable={isDraggable}
+        onClick={onSelect}
+        onTap={onSelect}
+        onTransformEnd={onTransformEnd}
+        onDragMove={onDragMove}
+        onDragEnd={onDragEnd}
+      />
+    );
+  }
+
+  // Live vector clipping mask (rect, circle, star, polygon)
+  if (liveMask) {
+    const mShape = liveMask as ShapeLayer;
+    const liveClipFunc = (ctx: CanvasRenderingContext2D) => {
+      const nativeCtx = (ctx as unknown as { _context?: CanvasRenderingContext2D })._context || ctx;
+      nativeCtx.translate(maskLeft + maskW / 2, maskTop + maskH / 2);
+      nativeCtx.rotate(((liveMask.rotation || 0) * Math.PI) / 180);
+      nativeCtx.translate(-maskW / 2, -maskH / 2);
+      nativeCtx.beginPath();
+
+      if (liveMask.type === 'circle') {
+        nativeCtx.ellipse(maskW / 2, maskH / 2, maskW / 2, maskH / 2, 0, 0, Math.PI * 2);
+      } else if (liveMask.type === 'star') {
+        const pts = mShape.numPoints || 5;
+        const outerR = Math.min(maskW, maskH) / 2;
+        const innerR = outerR * 0.45;
+        for (let i = 0; i < pts * 2; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const ang = (i * Math.PI) / pts - Math.PI / 2;
+          const px = maskW / 2 + Math.cos(ang) * r;
+          const py = maskH / 2 + Math.sin(ang) * r;
+          if (i === 0) nativeCtx.moveTo(px, py);
+          else nativeCtx.lineTo(px, py);
+        }
+        nativeCtx.closePath();
+      } else if (liveMask.type === 'polygon') {
+        const sides = mShape.sides || 3;
+        const r = Math.min(maskW, maskH) / 2;
+        for (let i = 0; i < sides; i++) {
+          const ang = (i * Math.PI * 2) / sides - Math.PI / 2;
+          const px = maskW / 2 + Math.cos(ang) * r;
+          const py = maskH / 2 + Math.sin(ang) * r;
+          if (i === 0) nativeCtx.moveTo(px, py);
+          else nativeCtx.lineTo(px, py);
+        }
+        nativeCtx.closePath();
+      } else {
+        const r = Math.min(mShape.cornerRadius || 0, maskW / 2, maskH / 2);
+        if (typeof nativeCtx.roundRect === 'function') {
+          nativeCtx.roundRect(0, 0, maskW, maskH, r);
+        } else {
+          nativeCtx.rect(0, 0, maskW, maskH);
+        }
+      }
+      nativeCtx.clip();
+      // Reset transform so child KonvaImage draws in stage coordinates
+      nativeCtx.translate(maskW / 2, maskH / 2);
+      nativeCtx.rotate((-(liveMask.rotation || 0) * Math.PI) / 180);
+      nativeCtx.translate(-(maskLeft + maskW / 2), -(maskTop + maskH / 2));
+    };
+
+    return (
+      <KonvaGroup x={0} y={0} clipFunc={liveClipFunc as any}>
+        <KonvaImage
+          ref={ref}
+          id={layer.id}
+          name={layer.id}
+          image={imageObj || undefined}
+          x={layer.x}
+          y={layer.y}
+          width={w}
+          height={h}
+          offsetX={imgOffset.x}
+          offsetY={imgOffset.y}
+          scaleX={layer.scaleX ?? 1}
+          scaleY={layer.scaleY ?? 1}
+          rotation={layer.rotation || 0}
+          opacity={layer.opacity ?? 1}
+          globalCompositeOperation={layer.blendMode || 'source-over'}
+          crop={computedCrop}
+          draggable={isDraggable}
+          onClick={onSelect}
+          onTap={onSelect}
+          onTransformEnd={onTransformEnd}
+          onDragMove={onDragMove}
+          onDragEnd={onDragEnd}
+        />
+      </KonvaGroup>
+    );
+  }
 
   if (clip) {
     const clipFunc = (ctx: CanvasRenderingContext2D) => {

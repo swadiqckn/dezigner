@@ -20,6 +20,10 @@ Every item in `layers[]` extends `BaseLayer`.
 | `scaleX`, `scaleY` | `number` | `1` | Scale multipliers. |
 | `opacity` | `number` | `1` | Opacity from `0` to `1`. |
 | `blendMode` | `GlobalCompositeOperation` | `"source-over"` | Canvas blend mode (`"multiply"`, `"screen"`, `"overlay"`, etc.). |
+| `backdropBlur` | `number` | `0` | Frosted-glass background blur in px (`0`–`40`) for `rect` and `circle` layers. |
+| `fillPatternSrc` | `string` | Optional | Image/SVG URL or data URI used as texture fill. |
+| `fillPatternProcedural` | `boolean` | `false` | Enables seamless 2×2 mirrored tiling (`repeat`). |
+| `fillPatternScale` | `number` | `1` | Scale multiplier (`0.1`–`3.0`) for seamless tiled textures. |
 | `visible` | `boolean` | `true` | Layer visibility. |
 | `locked` | `boolean` | `false` | Prevents dragging/resizing on canvas. |
 | `deletable` | `boolean` | `true` | Set `false` to protect mandatory ERP branding layers. |
@@ -27,13 +31,9 @@ Every item in `layers[]` extends `BaseLayer`.
 | `selectable` | `boolean` | `true` | Set `false` to prevent canvas selection. |
 | `isTemplate` | `boolean` | `false` | Marks layer as a dynamic template variable. |
 | `templateId` | `string` | Optional | Variable key matched by CSV columns or `INJECT_TEMPLATE_VALUES` (e.g. `"student_name"`). |
-| `backdropBlur` | `number` | `0` | Frosted-glass blur in px (`0` to `40`) of the content behind the layer. Rendered on `"rect"` and `"circle"` layers. |
-| `fillGradient` | `FillGradient` | Optional | Gradient fill for text, `"rect"`, `"circle"`, `"star"`, `"polygon"`, `"path"` and `"badge"` layers. See [Gradient and texture fills](#gradient-and-texture-fills). |
-| `fillPatternSrc` | `string` | Optional | Image or SVG data URL used as a texture fill for shapes, paths, icons and text. Overrides `fillGradient` when both are set. |
-| `fillPatternProcedural` | `boolean` | `false` | When `true`, `fillPatternSrc` tiles as a seamless repeating pattern instead of stretching to cover the layer. |
-| `fillPatternScale` | `number` | `1` | Tile size multiplier used when `fillPatternProcedural` is `true`. |
+| `fillGradient` | `FillGradient` | Optional | Gradient fill for text, `"rect"`, `"circle"`, `"star"`, `"polygon"`, `"path"` and `"badge"` layers. A `fillPatternSrc` texture overrides it when both are set. See [Gradient fills](#gradient-fills). |
 
-### Gradient and texture fills
+### Gradient fills
 
 `fillGradient` has this shape:
 
@@ -64,8 +64,6 @@ Every item in `layers[]` extends `BaseLayer`.
   }
 }
 ```
-
-By default, a `fillPatternSrc` texture is scaled to cover the layer without repeating. Set `fillPatternProcedural` to `true` to tile it seamlessly, and use `fillPatternScale` to make the tiles smaller (below `1`) or larger (above `1`).
 
 ---
 
@@ -179,35 +177,6 @@ Render arbitrary vector paths (waves, crests, logos, dividers):
 ```
 
 - `cornerRadii`: Optional 4-corner tuple `[topLeft, topRight, bottomRight, bottomLeft]`.
-
-### Vector clipping (`clipShape`)
-
-Set `clipShape` to clip the image to a vector shape that fills the layer's `width` and `height`.
-
-| Property | Type | Description |
-| --- | --- | --- |
-| `type` | `"rect" \| "circle" \| "star" \| "polygon" \| "path"` | Clip shape. `"circle"` clips to an ellipse. |
-| `cornerRadius` | `number` | Corner radius in px for `"rect"`. |
-| `numPoints` | `number` | Number of points for `"star"` (defaults to `5`). |
-| `sides` | `number` | Number of sides for `"polygon"` (defaults to `3`). |
-| `shapeVariant` | `string` | For `"polygon"`, `"arrow"`, `"heart"` or `"cross"` clips to that built-in outline. |
-| `data` | `string` | SVG path data (`d` attribute) for `"path"`. |
-| `viewBox` | `[number, number, number, number]` | `[minX, minY, width, height]` of `data`, scaled to the layer size (defaults to `[0, 0, 100, 100]`). |
-
-```json
-{
-  "id": "photo-star",
-  "name": "Star Photo",
-  "type": "image",
-  "anchor": "top-left",
-  "src": "https://example.com/photo.jpg",
-  "x": 440,
-  "y": 300,
-  "width": 240,
-  "height": 240,
-  "clipShape": { "type": "star", "numPoints": 5 }
-}
-```
 
 ---
 
