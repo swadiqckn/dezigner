@@ -38,7 +38,7 @@ export default function PropertiesPanel({ stage = null }: PropertiesPanelProps) 
   } = useEditorStore();
   const [activeRail, setActiveRail] = useState<DesktopRailTab>('transform');
   const [canvasTab, setCanvasTab] = useState<'canvas' | 'bulk'>('canvas');
-  const [isDrawerOpen, setIsDrawerOpen] = useState(true);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
 
   const selectedLayers = layers.filter((l) => selectedLayerIds.includes(l.id));

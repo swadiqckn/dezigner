@@ -68,7 +68,7 @@ export default function EditorSidebar() {
     width,
     height,
   } = useEditorStore();
-  const [isDrawerOpen, setIsDrawerOpen] = useState(true);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const { mode: themeMode, cycleMode: cycleThemeMode } = useThemeMode();
 

@@ -105,9 +105,33 @@ export default function ThemeAndPwaProvider() {
       });
     }
 
+    // Disable browser/webapp zoom (Ctrl+Wheel, Ctrl+ +/-/0, Safari pinch gestures)
+    // without stopping propagation so CanvasWorkspace's own canvas zoom continues working.
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) {
+        e.preventDefault();
+      }
+    };
+    const preventGesture = (e: Event) => {
+      e.preventDefault();
+    };
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('keydown', handleKeyDown, { passive: false });
+    window.addEventListener('gesturestart', preventGesture, { passive: false });
+    window.addEventListener('gesturechange', preventGesture, { passive: false });
+
     return () => {
       mq.removeEventListener?.('change', handleSystemChange);
       window.removeEventListener(THEME_CHANGE_EVENT, sync);
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('gesturestart', preventGesture);
+      window.removeEventListener('gesturechange', preventGesture);
     };
   }, []);
 
