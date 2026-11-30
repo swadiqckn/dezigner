@@ -12,7 +12,8 @@ import {
   Star as KonvaStar, 
   RegularPolygon as KonvaRegularPolygon,
   Group as KonvaGroup,
-  Path as KonvaPath
+  Path as KonvaPath,
+  Shape as KonvaShape
 } from 'react-konva';
 import Konva from 'konva';
 import { CanvasLayer, TextLayer, ImageLayer, ShapeLayer, IconLayer, PathLayer, BadgeLayer, GroupLayer } from '@/types/editor';
@@ -103,6 +104,94 @@ function getSeamlessTileCanvas(img: HTMLImageElement): HTMLCanvasElement | HTMLI
 
   seamlessTileCache.set(img, canvas);
   return canvas;
+}
+
+function RenderBackdropBlur({
+  kind,
+  x,
+  y,
+  width,
+  height,
+  offsetX = 0,
+  offsetY = 0,
+  scaleX = 1,
+  scaleY = 1,
+  rotation = 0,
+  cornerRadius = 0,
+  blur = 0,
+}: {
+  kind: 'rect' | 'circle';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  offsetX?: number;
+  offsetY?: number;
+  scaleX?: number;
+  scaleY?: number;
+  rotation?: number;
+  cornerRadius?: number | number[];
+  blur: number;
+}) {
+  if (blur <= 0) return null;
+
+  return (
+    <KonvaShape
+      listening={false}
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      offsetX={offsetX}
+      offsetY={offsetY}
+      scaleX={scaleX}
+      scaleY={scaleY}
+      rotation={rotation}
+      sceneFunc={(ctx, shape) => {
+        const layerCanvas = shape.getLayer()?.getCanvas()?._canvas as HTMLCanvasElement | undefined;
+        if (!layerCanvas || !layerCanvas.width || !layerCanvas.height) return;
+
+        const rect = shape.getClientRect({ skipShadow: true, skipStroke: true });
+        const pixelRatio = shape.getLayer()?.getCanvas()?.getPixelRatio?.() || 1;
+        const pad = Math.ceil(blur * 2 * pixelRatio);
+
+        const sx = Math.max(0, Math.floor(rect.x * pixelRatio) - pad);
+        const sy = Math.max(0, Math.floor(rect.y * pixelRatio) - pad);
+        const sw = Math.min(layerCanvas.width - sx, Math.ceil(rect.width * pixelRatio) + pad * 2);
+        const sh = Math.min(layerCanvas.height - sy, Math.ceil(rect.height * pixelRatio) + pad * 2);
+        if (sw <= 0 || sh <= 0) return;
+
+        const scratch = document.createElement('canvas');
+        scratch.width = sw;
+        scratch.height = sh;
+        const sctx = scratch.getContext('2d');
+        if (!sctx) return;
+        sctx.drawImage(layerCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+        const nativeCtx = (ctx as unknown as { _context: CanvasRenderingContext2D })._context || ctx;
+        nativeCtx.save();
+        nativeCtx.beginPath();
+        if (kind === 'circle') {
+          const r = Math.min(width, height) / 2;
+          nativeCtx.arc(0, 0, r, 0, Math.PI * 2);
+        } else {
+          const r = Array.isArray(cornerRadius) ? cornerRadius[0] || 0 : cornerRadius || 0;
+          const clampedR = Math.min(r, width / 2, height / 2);
+          if (typeof nativeCtx.roundRect === 'function') {
+            nativeCtx.roundRect(0, 0, width, height, clampedR);
+          } else {
+            nativeCtx.rect(0, 0, width, height);
+          }
+        }
+        nativeCtx.clip();
+
+        nativeCtx.setTransform(1, 0, 0, 1, 0, 0);
+        nativeCtx.filter = `blur(${blur * pixelRatio}px)`;
+        nativeCtx.drawImage(scratch, sx, sy);
+        nativeCtx.restore();
+      }}
+    />
+  );
 }
 
 function getFillPatternProps(
@@ -359,7 +448,24 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
 
       case 'rect':
         return (
-          <KonvaRect
+          <>
+            {(layer.backdropBlur || 0) > 0 && (
+              <RenderBackdropBlur
+                kind="rect"
+                x={layer.x}
+                y={layer.y}
+                width={layer.width}
+                height={layer.height || layer.width}
+                offsetX={offset.x}
+                offsetY={offset.y}
+                scaleX={layer.scaleX ?? 1}
+                scaleY={layer.scaleY ?? 1}
+                rotation={layer.rotation || 0}
+                cornerRadius={(layer as ShapeLayer).cornerRadii || (layer as ShapeLayer).cornerRadius || 0}
+                blur={layer.backdropBlur || 0}
+              />
+            )}
+            <KonvaRect
             ref={ref as React.Ref<Konva.Rect>}
             id={layer.id}
             name={layer.id}
@@ -396,12 +502,25 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             onDragMove={onDragMove}
             onDragEnd={handleDragEndInternal}
           />
+          </>
         );
 
       case 'circle': {
         const radius = Math.min(layer.width, layer.height || layer.width) / 2;
         return (
-          <KonvaCircle
+          <>
+            {(layer.backdropBlur || 0) > 0 && (
+              <RenderBackdropBlur
+                kind="circle"
+                x={layer.x + radius}
+                y={layer.y + radius}
+                width={radius * 2}
+                height={radius * 2}
+                rotation={layer.rotation || 0}
+                blur={layer.backdropBlur || 0}
+              />
+            )}
+            <KonvaCircle
             ref={ref as React.Ref<Konva.Circle>}
             id={layer.id}
             name={layer.id}
@@ -426,6 +545,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             onDragMove={onDragMove}
             onDragEnd={handleDragEndInternal}
           />
+          </>
         );
       }
 

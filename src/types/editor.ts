@@ -37,6 +37,7 @@ export interface BaseLayer {
   groupId?: string; // If grouped inside a parent group
   opacity?: number; // 0 to 1
   blendMode?: GlobalCompositeOperation;
+  backdropBlur?: number; // Frosted-glass background blur in px (0 to 40)
   fillPatternSrc?: string; // Optional SVG/image data URL used as pattern fill for shapes, paths, icons, and text
   fillPatternProcedural?: boolean; // When true, tiles seamlessly ('repeat') with fillPatternScale
   fillPatternScale?: number; // Scale multiplier for procedural/tiled textures (default 1)

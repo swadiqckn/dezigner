@@ -272,6 +272,8 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
 
   const opacity = Math.round((layer.opacity ?? 1) * 100);
   const blendMode = layer.blendMode || 'source-over';
+  const backdropBlur = Math.round(layer.backdropBlur || 0);
+  const supportsBackdropBlur = layer.type === 'rect' || layer.type === 'circle';
 
   return (
     <div className="space-y-4">
@@ -323,6 +325,35 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
             </button>
           </div>
         </div>
+
+        {supportsBackdropBlur && (
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                BG Blur
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-800">{backdropBlur}px</span>
+                <button
+                  type="button"
+                  onClick={() => onChange({ backdropBlur: 0 })}
+                  title="Reset background blur"
+                  className="p-1 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-md transition-colors"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={40}
+              value={backdropBlur}
+              onChange={(e) => onChange({ backdropBlur: Number(e.target.value) })}
+              className="w-full accent-purple-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+            />
+          </div>
+        )}
       </div>
 
       {/* 2. Fill Method Tabs: Solid | Gradient | Texture */}
