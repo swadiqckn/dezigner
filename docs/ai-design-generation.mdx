@@ -31,7 +31,7 @@ Follow these 6 rules so every AI-generated JSON renders cleanly with zero broken
 3. **FontAwesome icon names only**: For `type: "icon"`, set `"iconName"` to a standard FontAwesome name like `"fa-solid fa-phone"`, `"fa-brands fa-instagram"`, or `"fa-regular fa-calendar"`. **Never** invent custom `svgString` paths for standard icons.
 4. **Custom vector shapes**: Use `"type": "path"` with an SVG `"data"` string and `"viewBox": [0, 0, vbW, vbH]`.
 5. **Layer order (`z-index`)**: `layers[0]` is the **bottom-most** layer; `layers[layers.length - 1]` is the **top-most** layer.
-6. **Groups**: A `group` layer must appear **after** its child layers in `layers`, list their IDs in `layerIds`, and set `originX` / `originY` to the group's world top-left `(minX, minY)` (see [Layer Types](/docs/layer-types#group-layer)).
+6. **Groups**: A `group` layer must appear **after** its child layers in `layers`, list their IDs in `layerIds`, and set `originX` / `originY` to the group's world top-left `(minX, minY)` (see [Layer Types](/docs/layer-types#group-layer-type-group)).
 
 ## Complete Minimal `.dezign` Example
 
