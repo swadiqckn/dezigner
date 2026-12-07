@@ -144,6 +144,37 @@ Render arbitrary vector paths (waves, crests, logos, dividers):
 ```
 
 - `cornerRadii`: Optional 4-corner tuple `[topLeft, topRight, bottomRight, bottomLeft]`.
+- `crop`: Optional `{ x, y, width, height }` region of the source image, in the image's natural pixels. Use it to zoom and pan the image inside its frame.
+- `clippedToId`: Optional `id` of another layer in the same `layers[]` that acts as a live clipping mask. The mask layer can be `"rect"`, `"circle"`, `"star"`, `"polygon"`, `"path"`, `"text"`, or `"image"`. Both layers stay visible and editable. Place the clipped image directly after its mask layer in `layers[]`, which is where the editor puts it when you clip.
+
+```json
+[
+  {
+    "id": "mask-circle",
+    "name": "Photo Mask",
+    "type": "circle",
+    "anchor": "top-left",
+    "x": 440,
+    "y": 300,
+    "width": 200,
+    "height": 200,
+    "fill": "#000000"
+  },
+  {
+    "id": "photo-clipped",
+    "name": "Clipped Photo",
+    "type": "image",
+    "anchor": "top-left",
+    "src": "https://example.com/photo.jpg",
+    "x": 440,
+    "y": 300,
+    "width": 200,
+    "height": 200,
+    "fit": "cover",
+    "clippedToId": "mask-circle"
+  }
+]
+```
 
 ---
 
