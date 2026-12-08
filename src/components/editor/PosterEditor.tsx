@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Konva from 'konva';
 import EditorHeader from './EditorHeader';
 import EditorSidebar from './EditorSidebar';
@@ -22,11 +22,15 @@ import { parseERPConfig } from '@/utils/urlConfigParser';
 import { exportCanvas } from '@/utils/exportUtils';
 import { loadProjectFromCache, saveProjectToCache } from '@/utils/projectCache';
 import { parseCSVText, resolveTextParam } from '@/utils/csvUtils';
+import { exportRows, ExportFormat } from '@/utils/bulkExport';
 import { ShieldCheck, X } from 'lucide-react';
 
 export default function PosterEditor() {
   const [stageInstance, setStageInstance] = useState<Konva.Stage | null>(null);
   const [showInjectedBanner, setShowInjectedBanner] = useState(false);
+  const stageRef = useRef<Konva.Stage | null>(null);
+  // Set once the cached project is restored, which would replace an injected one.
+  const startedUp = useRef(false);
   const {
     loadFromConfig,
     resetZoomPan,
@@ -137,13 +141,51 @@ export default function PosterEditor() {
       }
     };
 
-    init();
+    init().finally(() => {
+      startedUp.current = true;
+    });
   }, [loadFromConfig, loadWorkFile, setBulkRows, enterBulkPreview]);
 
   // 3. Setup PostMessage listener & Flutter WebView JS Bridge (window.DezignerBridge)
   useEffect(() => {
+    stageRef.current = stageInstance;
     if (typeof window !== 'undefined') {
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const parseJson = (value: string | object) =>
+        typeof value === 'string' ? JSON.parse(value) : value;
+
       (window as any).DezignerBridge = {
+        // Renders every CSV row and posts each file to the app; no screen needed.
+        exportProject: async (project: string | object, csvText: string, format: ExportFormat) => {
+          const post = (message: object) =>
+            (window as any).EduzeeExportBridge?.postMessage(JSON.stringify(message));
+          try {
+            while (!startedUp.current || !stageRef.current) await wait(100);
+            const file = parseJson(project);
+            const rows = parseCSVText(csvText);
+            if (!Array.isArray(file?.layers)) throw new Error('This design file cannot be read.');
+            if (rows.length === 0) throw new Error('There are no rows to export.');
+            loadWorkFile(file);
+            await wait(100);
+            await exportRows(stageRef.current, rows, format, async (blob, index) => {
+              const data = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(blob);
+              });
+              post({ type: 'file', index, data });
+            });
+            post({ type: 'done', count: rows.length });
+          } catch (error) {
+            post({ type: 'error', message: error instanceof Error ? error.message : 'Export failed.' });
+          }
+        },
+        // Names the app has used for these since before this bridge.
+        loadWorkFile: (project: string | object) => (window as any).DezignerBridge.loadProject(project),
+        loadCsvData: (csvText: string) => (window as any).DezignerBridge.loadCsv(csvText),
+        loadComponent: (component: string | object) =>
+          useEditorStore.getState().importComponentFile(parseJson(component)),
         loadProject: (jsonOrObj: string | object) => {
           const parsed = typeof jsonOrObj === 'string' ? JSON.parse(jsonOrObj) : jsonOrObj;
           if (parsed && Array.isArray(parsed.layers)) {
@@ -157,7 +199,8 @@ export default function PosterEditor() {
             enterBulkPreview(0);
           }
         },
-        loadProjectAndCsv: (projectJsonOrObj: string | object, csvText?: string) => {
+        loadProjectAndCsv: async (projectJsonOrObj: string | object, csvText?: string) => {
+          while (!startedUp.current) await wait(100);
           const parsed = typeof projectJsonOrObj === 'string' ? JSON.parse(projectJsonOrObj) : projectJsonOrObj;
           if (parsed && Array.isArray(parsed.layers)) {
             loadWorkFile(parsed);

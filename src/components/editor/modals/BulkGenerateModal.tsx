@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Konva from 'konva';
 import { useEditorStore } from '@/store/useEditorStore';
 import { exportCanvas } from '@/utils/exportUtils';
-import { parseCSVText } from '@/utils/csvUtils';
+import { parseCSVText, rowValue } from '@/utils/csvUtils';
 import { 
   X, 
   Braces, 
@@ -199,8 +199,8 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
         // 1. Preload any external image URLs in this row (or in override layers)
         const overrideForRow = bulkOverrides[i];
         const imageUrls = templateVars
-          .filter((v) => v.type === 'image' && rowData[v.id])
-          .map((v) => rowData[v.id]);
+          .filter((v) => v.type === 'image' && rowValue(rowData, v.id))
+          .map((v) => rowValue(rowData, v.id)!);
         await Promise.all(imageUrls.map((url) => preloadImageUrl(url)));
 
         // 2. Use saved override version for changed entries, or generate directly from base template
@@ -210,8 +210,8 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
           const injectedLayers = (JSON.parse(JSON.stringify(baseTemplate)) as typeof layers).map((l) => {
             if (!l.isTemplate) return l;
             const key = l.templateId || l.id;
-            if (!(key in rowData)) return l;
-            const val = rowData[key];
+            const val = rowValue(rowData, key);
+            if (val === undefined) return l;
             if (l.type === 'text') return { ...l, text: val };
             if (l.type === 'image') return { ...l, src: val };
             if (l.type === 'icon') {
@@ -403,7 +403,7 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
                             <td key={v.id} className="p-2">
                               <input
                                 type="text"
-                                value={row[v.id] ?? ''}
+                                value={rowValue(row, v.id) ?? ''}
                                 onChange={(e) => handleUpdateCell(rIdx, v.id, e.target.value)}
                                 placeholder={v.value}
                                 className="w-full min-w-[140px] text-xs font-medium text-slate-900 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-indigo-600 outline-none"

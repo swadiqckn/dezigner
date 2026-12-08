@@ -16,6 +16,7 @@ import {
 import { POSTER_TEMPLATES } from '@/constants/templates';
 import { getAlignedPosition, getAlignedPositionInBounds, getOffsetForAnchor, getVisualBounds } from '@/utils/transformUtils';
 import { loadGoogleFont } from '@/constants/fonts';
+import { rowValue } from '@/utils/csvUtils';
 
 interface HistorySnapshot {
   layers: CanvasLayer[];
@@ -1228,8 +1229,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         layers: state.layers.map((l) => {
           if (!l.isTemplate) return l;
           const key = l.templateId || l.id;
-          if (!(key in values)) return l;
-          const val = values[key];
+          const val = rowValue(values, key);
+          if (val === undefined) return l;
           if (l.type === 'text') {
             return { ...l, text: val };
           } else if (l.type === 'image') {
@@ -1243,8 +1244,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
     getTemplateVariables: () => {
       const { layers } = get();
+      // Two layers may show the same column; it is one variable.
+      const seen = new Set<string>();
       return layers
         .filter((l) => l.isTemplate && ['text', 'image', 'icon'].includes(l.type))
+        .filter((l) => {
+          const key = l.templateId || l.id;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
         .map((l) => ({
           id: l.templateId || l.id,
           type: (l.templateType || l.type) as 'text' | 'image' | 'icon',
@@ -1296,8 +1305,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         nextLayers = (JSON.parse(JSON.stringify(base)) as CanvasLayer[]).map((l) => {
           if (!l.isTemplate) return l;
           const key = l.templateId || l.id;
-          if (!(key in rowData)) return l;
-          const val = rowData[key];
+          const val = rowValue(rowData, key);
+          if (val === undefined) return l;
           if (l.type === 'text') return { ...l, text: val };
           if (l.type === 'image') return { ...l, src: val };
           if (l.type === 'icon') {

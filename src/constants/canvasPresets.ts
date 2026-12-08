@@ -37,6 +37,20 @@ export const CANVAS_PRESETS: CanvasDimensions[] = [
     description: "297 × 210 mm • 300 DPI high-res certificate / flyer",
   },
   {
+    name: "ID Card",
+    width: 638,
+    height: 1011,
+    category: "print",
+    description: "54 × 85.6 mm • 300 DPI standard ID card",
+  },
+  {
+    name: "Badge",
+    width: 900,
+    height: 1200,
+    category: "print",
+    description: "76 × 102 mm • 300 DPI event badge",
+  },
+  {
     name: "Poster / Banner (Full HD)",
     width: 1920,
     height: 1080,

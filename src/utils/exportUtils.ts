@@ -7,6 +7,8 @@ export interface ExportOptions {
   scale?: number; // 1x, 2x, 3x, 4x
   transparentBg?: boolean;
   filename?: string;
+  /** Receives the file instead of the browser downloading it. */
+  deliver?: (blob: Blob) => Promise<void>;
 }
 
 export async function exportCanvas(
@@ -19,6 +21,7 @@ export async function exportCanvas(
     scale = 1,
     transparentBg = false,
     filename = "poster-design",
+    deliver,
   } = options;
 
   // Make sure all fonts and images are settled
@@ -62,6 +65,10 @@ export async function exportCanvas(
 
       pdf.addImage(dataUrl, "PNG", 0, 0, width, height, undefined, "FAST");
       const pdfBlob = pdf.output("blob");
+      if (deliver) {
+        await deliver(pdfBlob);
+        return dataUrl;
+      }
       const blobUrl = URL.createObjectURL(pdfBlob);
       const link = document.createElement("a");
       link.href = blobUrl;
@@ -70,6 +77,11 @@ export async function exportCanvas(
       link.click();
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      return dataUrl;
+    }
+
+    if (deliver) {
+      await deliver(await (await fetch(dataUrl)).blob());
       return dataUrl;
     }
 

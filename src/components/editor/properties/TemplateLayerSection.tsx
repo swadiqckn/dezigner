@@ -3,7 +3,8 @@
 import React from 'react';
 import { CanvasLayer } from '@/types/editor';
 import { useEditorStore } from '@/store/useEditorStore';
-import { Braces, Layers, Sparkles } from 'lucide-react';
+import { Braces, Sparkles } from 'lucide-react';
+import { FEZT_FIELD_GROUPS, FEZT_FIELD_KEYS } from '@/constants/feztFields';
 
 interface TemplateLayerSectionProps {
   layer: CanvasLayer;
@@ -83,8 +84,25 @@ export default function TemplateLayerSection({ layer }: TemplateLayerSectionProp
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
               <span className="text-[10px] font-semibold text-indigo-800 block mb-0.5">
-                Template ID
+                Column header
               </span>
+              <select
+                aria-label="Fezt field"
+                value={FEZT_FIELD_KEYS.has(layer.templateId || '') ? layer.templateId : ''}
+                onChange={(e) => updateLayer(layer.id, { templateId: e.target.value }, true)}
+                className="w-full text-xs font-semibold text-slate-900 px-2 py-1.5 mb-1 bg-white border border-indigo-200 rounded-lg outline-none focus:border-indigo-600"
+              >
+                <option value="">Custom (type below)</option>
+                {FEZT_FIELD_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={`Fezt: ${group.label}`}>
+                    {group.fields.map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label} ({key})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
               <input
                 type="text"
                 value={layer.templateId || ''}

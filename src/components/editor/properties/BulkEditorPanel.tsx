@@ -5,7 +5,7 @@ import Konva from 'konva';
 import * as XLSX from 'xlsx';
 import { useEditorStore } from '@/store/useEditorStore';
 import { exportCanvas } from '@/utils/exportUtils';
-import { parseCSVText } from '@/utils/csvUtils';
+import { parseCSVText, rowValue } from '@/utils/csvUtils';
 import {
   Download,
   Plus,
@@ -205,8 +205,8 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
 
         const overrideForRow = bulkOverrides[i];
         const imageUrls = templateVars
-          .filter((v) => v.type === 'image' && rowData[v.id])
-          .map((v) => rowData[v.id]);
+          .filter((v) => v.type === 'image' && rowValue(rowData, v.id))
+          .map((v) => rowValue(rowData, v.id)!);
         await Promise.all(imageUrls.map((url) => preloadImageUrl(url)));
 
         if (overrideForRow) {
@@ -215,8 +215,8 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
           const injectedLayers = (JSON.parse(JSON.stringify(baseTemplate)) as typeof layers).map((l) => {
             if (!l.isTemplate) return l;
             const key = l.templateId || l.id;
-            if (!(key in rowData)) return l;
-            const val = rowData[key];
+            const val = rowValue(rowData, key);
+            if (val === undefined) return l;
             if (l.type === 'text') return { ...l, text: val };
             if (l.type === 'image') return { ...l, src: val };
             if (l.type === 'icon') {
@@ -360,7 +360,7 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
                         <input
                           type="text"
                           data-bulk-cell={`${rIdx}-${cIdx}`}
-                          value={row[v.id] ?? ''}
+                          value={rowValue(row, v.id) ?? ''}
                           onChange={(e) => handleUpdateCell(rIdx, v.id, e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key !== 'Enter') return;

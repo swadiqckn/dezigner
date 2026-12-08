@@ -1,3 +1,23 @@
+const columnKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Fezt calls the same person "name" in one export and "Participant Name" in another.
+const COLUMN_ALIASES: Record<string, string> = { name: 'participantname', participantname: 'name' };
+
+/**
+ * A row's value for a template variable. The exact column wins; otherwise case,
+ * spaces and punctuation are ignored ("Item Name" fills `item_name`).
+ */
+export function rowValue(row: Record<string, string>, variable: string): string | undefined {
+  if (variable in row) return row[variable];
+  const wanted = columnKey(variable);
+  if (!wanted) return undefined;
+  const columns = Object.keys(row);
+  const match =
+    columns.find((c) => columnKey(c) === wanted) ??
+    columns.find((c) => columnKey(c) === COLUMN_ALIASES[wanted]);
+  return match === undefined ? undefined : row[match];
+}
+
 /**
  * Parse RFC-4180 CSV text supporting quoted fields, commas inside quotes, and CRLF/LF.
  */
@@ -58,6 +78,8 @@ export function parseCSVText(csvText: string): Array<Record<string, string>> {
     headers.forEach((h, idx) => {
       obj[h] = row[idx] ?? '';
     });
+    // Fezt lists items without winners as "-" rows; they are not people.
+    if (rowValue(obj, 'chest_number') === '-') continue;
     result.push(obj);
   }
   return result;
