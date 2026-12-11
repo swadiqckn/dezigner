@@ -1,22 +1,13 @@
-import {
-  ColorFillMode,
-  CompositionMode,
-  EngineId,
-  EngineParameterMap,
-} from '../types/generator';
+import { CompositionMode, EngineId, EngineParams } from '../types/generator';
 
-export interface DesignRecipe<T extends EngineId = EngineId> {
+/** A curated look: one style, one palette and tuned sliders. */
+export interface DesignRecipe {
   id: string;
   name: string;
-  engine: T;
-  version: number;
-  description: string;
-  parameters: Partial<EngineParameterMap[T]>;
+  engine: EngineId;
+  style: string;
+  params?: Partial<Omit<EngineParams, 'style'>>;
   paletteId: string;
-  palette: string[];
-  backgroundColor: string;
-  fillMode: ColorFillMode;
-  gradientAngle: number;
   compositionMode: CompositionMode;
   seed: number;
 }

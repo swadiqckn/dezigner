@@ -1,244 +1,293 @@
-import {
-  ColorConfig,
-  CompositionConfig,
-  GeneratedSvgResult,
-  WaveParameters,
-} from '../types/generator';
 import { SeededRandom } from '../core/random';
-import { clamp, lerp, Point2D, pointsToSmoothBezierPath, round2 } from '../core/math';
-import { distributePaletteColors } from '../core/color';
-import { buildLayerPaint } from '../core/gradients';
-import { getCompositionWaveBias } from '../core/composition';
-import { assembleSvgDocument, SvgLayerGroup } from '../core/svgRenderer';
+import { clamp, lerp, Point2D, pointsToSmoothBezierPath, r1 } from '../core/math';
+import { darken, lighten, mix } from '../core/color';
+import { EngineDef, linearGradient, op, shadowFilter, StyleCtx, StyleOutput } from '../core/style';
 
-function buildWavePoints(
-  width: number,
-  height: number,
-  t: number,
-  params: WaveParameters,
-  amp: number,
-  phaseShift: number,
-  harmonics: number,
-  waveBias: { xShift: number; yShift: number }
-): Point2D[] {
-  const steps = 16;
-  const pts: Point2D[] = [];
-  const freq = params.frequency;
-  const overlap = clamp(params.overlapIntensity, 0.1, 1);
-
-  if (params.direction === 'vertical') {
-    const baseX = width * (0.2 + t * 0.65 + params.horizontalOffset + waveBias.xShift);
-    const stepY = (height + 80) / steps;
-    for (let s = 0; s <= steps; s++) {
-      const y = -40 + s * stepY;
-      let offset = 0;
-      for (let h = 1; h <= harmonics; h++) {
-        const hAmp = (amp / h) * (0.7 + 0.3 * overlap);
-        offset +=
-          Math.sin(y * freq * h + phaseShift * h) * hAmp +
-          Math.cos(y * freq * 0.6 * h - phaseShift) * (hAmp * 0.35);
-      }
-      pts.push({ x: baseX + offset, y });
-    }
-    return pts;
-  }
-
-  if (params.direction === 'diagonal') {
-    const diagLen = Math.hypot(width, height) * 1.3;
-    const baseOffset = lerp(-0.15, 0.85, t) + params.verticalOffset + waveBias.yShift * 0.5;
-    const stepD = diagLen / steps;
-    const angle = -Math.PI / 5;
-    const cosA = Math.cos(angle);
-    const sinA = Math.sin(angle);
-
-    for (let s = 0; s <= steps; s++) {
-      const u = -diagLen * 0.15 + s * stepD;
-      let vOffset = 0;
-      for (let h = 1; h <= harmonics; h++) {
-        const hAmp = (amp / h) * (0.7 + 0.3 * overlap);
-        vOffset += Math.sin(u * freq * h + phaseShift * h) * hAmp;
-      }
-      const v = height * baseOffset + vOffset;
-      pts.push({
-        x: u * cosA - v * sinA + width * params.horizontalOffset,
-        y: u * sinA + v * cosA + height * 0.25,
-      });
-    }
-    return pts;
-  }
-
-  const baseY = height * (0.22 + t * 0.66 + params.verticalOffset + waveBias.yShift);
-  const stepX = (width + 80) / steps;
-  for (let s = 0; s <= steps; s++) {
-    const x = -40 + s * stepX + width * params.horizontalOffset;
-    let offset = 0;
-    for (let h = 1; h <= harmonics; h++) {
-      const hAmp = (amp / h) * (0.65 + 0.35 * overlap);
-      offset +=
-        Math.sin(x * freq * h + phaseShift * h) * hAmp +
-        Math.cos(x * freq * 0.55 * h + phaseShift * 0.7) * (hAmp * 0.3);
-    }
-    pts.push({ x, y: baseY + offset });
-  }
-  return pts;
+/** A smooth periodic curve made of a few harmonics, returning offsets in [-amp, amp]. */
+function makeWave(rng: SeededRandom, width: number, cycles: number, amp: number) {
+  const k = (Math.PI * 2 * cycles) / width;
+  const comps = [
+    { k, p: rng.range(0, Math.PI * 2), a: 1 },
+    { k: k * rng.range(1.7, 2.3), p: rng.range(0, Math.PI * 2), a: rng.range(0.25, 0.45) },
+    { k: k * rng.range(3.1, 3.9), p: rng.range(0, Math.PI * 2), a: rng.range(0.05, 0.14) },
+  ];
+  const norm = comps.reduce((s, c) => s + c.a, 0);
+  return (x: number) => (amp * comps.reduce((s, c) => s + c.a * Math.sin(c.k * x + c.p), 0)) / norm;
 }
 
-export function generateWaveSvg(
-  width: number,
-  height: number,
-  params: WaveParameters,
-  colorConfig: ColorConfig,
-  composition: CompositionConfig,
-  seed: number
-): GeneratedSvgResult {
-  const rng = new SeededRandom(seed);
-  const layerCount = clamp(Math.round(params.layerCount), 2, 12);
-  const style = params.waveStyle || 'filled';
+function sampleX(w: number, steps: number, overscan = 0.04): number[] {
+  const xs: number[] = [];
+  for (let i = 0; i <= steps; i++) xs.push(lerp(-w * overscan, w * (1 + overscan), i / steps));
+  return xs;
+}
+
+/* ---------------------------------------------------------------- papercut */
+
+function papercut(ctx: StyleCtx): StyleOutput {
+  const { w, h, u, rng, reach, id } = ctx;
+  const n = Math.round(4 + ctx.detail * 6);
+  const top = h * (1 - reach);
+  const span = h * reach;
+  const spacing = (span * 0.86) / n;
+  const amp = spacing * (0.35 + ctx.scale * 0.9);
   const defs: string[] = [];
-  const groups: SvgLayerGroup[] = [];
+  const parts: string[] = [];
+  const shadowId = `${id}-sh`;
+  defs.push(shadowFilter(shadowId, 0, -(3 + ctx.depth * 9) * u, (6 + ctx.depth * 18) * u, 0.1 + ctx.depth * 0.28));
+  const xs = sampleX(w, 40);
+  const shared = makeWave(rng.fork(99), w, rng.range(0.6, 1.1), amp * 0.55);
 
-  const waveBias = getCompositionWaveBias(composition);
-  const amp = params.amplitude * waveBias.amplitudeScale;
-  const harmonics = clamp(Math.round(params.waveCount), 1, 5);
-  const smoothness = clamp(params.smoothness, 0.1, 1);
-  let elementCount = 0;
-
-  if (style === 'wireframe') {
-    const lineCount = Math.max(12, layerCount * 4);
-    const colors = distributePaletteColors(colorConfig.colors, lineCount);
-    const lines: string[] = [];
-    const ptsA = buildWavePoints(width, height, 0.15, params, amp, params.phase, harmonics, waveBias);
-    const ptsB = buildWavePoints(
-      width,
-      height,
-      0.85,
-      params,
-      amp * 1.15,
-      params.phase + 1.8,
-      harmonics,
-      waveBias
-    );
-
-    for (let i = 0; i < lineCount; i++) {
-      const k = i / Math.max(1, lineCount - 1);
-      const interpPts = ptsA.map((pa, idx) => ({
-        x: lerp(pa.x, ptsB[idx].x, k),
-        y: lerp(pa.y, ptsB[idx].y, k),
-      }));
-      const d = pointsToSmoothBezierPath(interpPts, smoothness, false);
-      const op = round2(clamp(colorConfig.opacity * (0.35 + 0.55 * Math.sin(k * Math.PI)), 0.15, 0.95));
-      lines.push(
-        `    <path d="${d}" fill="none" stroke="${colors[i]}" stroke-width="${round2(1.2 + params.overlapIntensity * 1.6)}" opacity="${op}" />`
-      );
-      elementCount++;
-    }
-    groups.push({ id: 'layer-1-wireframe', content: lines.join('\n') });
-  } else if (style === 'glow') {
-    const glowId = `wave-glow-${seed}`;
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 1 : i / (n - 1);
+    const base = top + span * (0.06 + (0.86 * (i + 0.5)) / n);
+    const own = makeWave(rng.fork(i + 1), w, rng.range(0.8, 1.9), amp);
+    const pts: Point2D[] = xs.map((x) => ({ x, y: base + own(x) + shared(x) }));
+    const color = ctx.tone(0.08 + t * 0.92);
+    const gid = `${id}-g${i}`;
     defs.push(
-      `<filter id="${glowId}" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="24" result="blur" /></filter>`
+      linearGradient(gid, 0, base - amp, 0, h, [
+        [0, lighten(color, 0.04 * ctx.depth)],
+        [1, darken(color, 0.06 + 0.1 * ctx.depth)],
+      ])
     );
-    const colors = distributePaletteColors(colorConfig.colors, layerCount);
-    const els: string[] = [];
+    const d = `${pointsToSmoothBezierPath(pts)}L${r1(w * 1.05)} ${r1(h + 20 * u)}L${r1(-w * 0.05)} ${r1(h + 20 * u)}Z`;
+    parts.push(`<path d="${d}" fill="url(#${gid})"${i > 0 ? ` filter="url(#${shadowId})"` : ''}/>`);
+  }
+  return { defs, body: parts.join(''), count: n };
+}
 
-    for (let i = 0; i < layerCount; i++) {
-      const t = layerCount === 1 ? 0.5 : i / (layerCount - 1);
-      const layerRng = rng.fork(i + 1);
-      const phaseShift = params.phase + i * 0.55 + layerRng.range(-0.15, 0.15);
-      const pts = buildWavePoints(width, height, t, params, amp, phaseShift, harmonics, waveBias);
-      const d = pointsToSmoothBezierPath(pts, smoothness, false);
-      const strokeW = Math.max(8, 22 * params.overlapIntensity);
+/* ------------------------------------------------------------------ swoosh */
 
-      els.push(
-        `    <path d="${d}" fill="none" stroke="${colors[i]}" stroke-width="${round2(strokeW * 2.4)}" stroke-linecap="round" opacity="0.55" filter="url(#${glowId})" />`
-      );
-      els.push(
-        `    <path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${round2(Math.max(2, strokeW * 0.28))}" stroke-linecap="round" opacity="${round2(clamp(colorConfig.opacity * 0.85, 0.25, 0.95))}" />`
-      );
-      elementCount += 2;
-    }
-    groups.push({ id: 'layer-1-glow', content: els.join('\n') });
-  } else if (style === 'ribbons') {
-    const colors = distributePaletteColors(colorConfig.colors, layerCount);
-    for (let i = 0; i < layerCount; i++) {
-      const t = layerCount === 1 ? 0.5 : i / (layerCount - 1);
-      const layerRng = rng.fork(i + 1);
-      const phaseShift = params.phase + i * 0.7 + layerRng.range(-0.2, 0.2);
-      const primary = colors[i];
-      const secondary = colors[Math.min(layerCount - 1, i + 1)];
-      const tertiary = colors[Math.max(0, i - 1)];
-      const paint = buildLayerPaint(`wave-${seed}`, primary, secondary, tertiary, colorConfig, i);
-      defs.push(...paint.defs);
+function swooshBlock(ctx: StyleCtx, reach: number, rng: SeededRandom, idp: string): StyleOutput {
+  const { w, h, u } = ctx;
+  const defs: string[] = [];
+  const parts: string[] = [];
+  const steps = 36;
+  const xs = sampleX(w, steps, 0.06);
+  const lift = h * reach;
+  const cycles = rng.range(0.45, 0.75);
+  const phase = rng.range(-0.4, 0.4);
+  const fanRight = rng.chance(0.5);
+  // Centre line: one sweeping hump, as on corporate flyers.
+  const centre = (x: number) => {
+    const nx = x / w;
+    const s = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (cycles * nx) + phase * Math.PI - Math.PI / 2);
+    return h - lift * (0.28 + 0.42 * s);
+  };
+  const fan = (x: number) => {
+    const nx = clamp(x / w, 0, 1);
+    const f = fanRight ? nx : 1 - nx;
+    return 0.25 + 0.75 * f * f;
+  };
+  const gap = lift * (0.08 + ctx.scale * 0.12);
+  const curve = (offset: number) => xs.map((x) => ({ x, y: centre(x) - offset * gap * fan(x) }));
+  const bandPath = (upper: Point2D[], lower: Point2D[]) =>
+    `${pointsToSmoothBezierPath(upper)}L${r1(lower[lower.length - 1].x)} ${r1(lower[lower.length - 1].y)}${pointsToSmoothBezierPath([...lower].reverse(), 1, false, true)}Z`;
 
-      const topPts = buildWavePoints(width, height, t - 0.08, params, amp, phaseShift, harmonics, waveBias);
-      const botPts = buildWavePoints(
-        width,
-        height,
-        t + 0.08 + params.overlapIntensity * 0.12,
-        params,
-        amp * 0.9,
-        phaseShift + 0.65,
-        harmonics,
-        waveBias
-      ).reverse();
+  const bold = ctx.tone(1);
+  const mid = ctx.tone(0.7);
+  const soft = ctx.tone(0.4);
+  const shadowId = `${idp}-sh`;
+  defs.push(shadowFilter(shadowId, 0, -4 * u, (8 + 16 * ctx.depth) * u, 0.12 + 0.22 * ctx.depth));
 
-      const topCurve = pointsToSmoothBezierPath(topPts, smoothness, false);
-      const botCurve = pointsToSmoothBezierPath(botPts, smoothness, false).replace(/^M [^C]+/, '');
-      const d = `${topCurve} L ${round2(botPts[0].x)} ${round2(botPts[0].y)}${botCurve} Z`;
+  // Back band (softest), widest fan.
+  const c0 = curve(0);
+  const c1 = curve(1);
+  const c2 = curve(2.1);
+  const gSoft = `${idp}-gs`;
+  defs.push(linearGradient(gSoft, 0, 0, w, 0, [[0, soft, 0.55], [1, mix(soft, mid, 0.5), 0.85]]));
+  parts.push(`<path d="${bandPath(c2, c1)}" fill="url(#${gSoft})"/>`);
 
-      groups.push({
-        id: `layer-${i + 1}`,
-        opacity: clamp(colorConfig.opacity * lerp(0.35, 0.72, (i + 1) / layerCount), 0.18, 0.85),
-        content: `    <path d="${d}" fill="${paint.fill}" />`,
-      });
-      elementCount++;
-    }
-  } else {
-    // 'filled'
-    const colors = distributePaletteColors(colorConfig.colors, layerCount);
-    const isVertical = params.direction === 'vertical';
-    const isDiagonal = params.direction === 'diagonal';
+  const gMid = `${idp}-gm`;
+  defs.push(linearGradient(gMid, 0, 0, w, 0, fanRight ? [[0, mid], [1, lighten(mid, 0.12)]] : [[0, lighten(mid, 0.12)], [1, mid]]));
+  parts.push(`<path d="${bandPath(c1, c0)}" fill="url(#${gMid})" filter="url(#${shadowId})"/>`);
 
-    for (let i = 0; i < layerCount; i++) {
-      const t = layerCount === 1 ? 0.5 : i / (layerCount - 1);
-      const layerRng = rng.fork(i + 1);
-      const phaseShift = params.phase + i * 0.85 + layerRng.range(-0.25, 0.25);
+  // Main body down to the edge.
+  const gBold = `${idp}-gb`;
+  defs.push(
+    linearGradient(gBold, 0, h - lift, w * 0.4, h, [
+      [0, lighten(bold, 0.1 * ctx.depth)],
+      [1, darken(bold, 0.12 * ctx.depth)],
+    ])
+  );
+  parts.push(
+    `<path d="${pointsToSmoothBezierPath(c0)}L${r1(w * 1.1)} ${r1(h + 30 * u)}L${r1(-w * 0.1)} ${r1(h + 30 * u)}Z" fill="url(#${gBold})" filter="url(#${shadowId})"/>`
+  );
+  // Highlight edge and thin accent lines above the bands.
+  parts.push(
+    `<path d="${pointsToSmoothBezierPath(curve(0.12))}" fill="none" stroke="${ctx.dark ? lighten(bold, 0.5) : '#FFFFFF'}" stroke-width="${r1(3 * u)}" opacity="0.7"/>`
+  );
+  const lines = Math.round(1 + ctx.detail * 5);
+  for (let i = 0; i < lines; i++) {
+    const off = 2.4 + i * (0.35 + ctx.scale * 0.2);
+    parts.push(
+      `<path d="${pointsToSmoothBezierPath(curve(off))}" fill="none" stroke="${i === 0 ? bold : mid}" stroke-width="${r1((i === 0 ? 3.2 : 1.6) * u)}" opacity="${op(0.85 - i * 0.12)}"/>`
+    );
+  }
+  return { defs, body: parts.join(''), count: 4 + lines };
+}
 
-      const primary = colors[i];
-      const secondary = colors[Math.min(layerCount - 1, i + 1)];
-      const tertiary = colors[Math.max(0, i - 1)];
-      const paint = buildLayerPaint(`wave-${seed}`, primary, secondary, tertiary, colorConfig, i);
-      defs.push(...paint.defs);
+function swoosh(ctx: StyleCtx): StyleOutput {
+  const main = swooshBlock(ctx, ctx.reach >= 0.99 ? 0.62 : ctx.reach, ctx.rng.fork(1), `${ctx.id}-a`);
+  if (ctx.reach < 0.99) return main;
+  // Full design: echo a smaller swoosh in the opposite corner.
+  const echo = swooshBlock({ ...ctx, detail: ctx.detail * 0.4 }, 0.26, ctx.rng.fork(2), `${ctx.id}-b`);
+  return {
+    defs: [...main.defs, ...echo.defs],
+    body: `${main.body}<g transform="matrix(-1 0 0 -1 ${ctx.w} ${ctx.h})">${echo.body}</g>`,
+    count: main.count + echo.count,
+  };
+}
 
-      const pts = buildWavePoints(width, height, t, params, amp, phaseShift, harmonics, waveBias);
-      const curve = pointsToSmoothBezierPath(pts, smoothness, false);
-      let d = curve;
+/* ------------------------------------------------------------------ ribbon */
 
-      if (isVertical) {
-        d = `${curve} L ${width + 40} ${height + 40} L ${width + 40} -40 Z`;
-      } else if (isDiagonal) {
-        d = `${curve} L ${round2(width * 1.5)} ${round2(height * 1.5)} L ${round2(-width * 0.5)} ${round2(height * 1.5)} Z`;
-      } else {
-        d = `${curve} L ${width + 60} ${height + 40} L -60 ${height + 40} Z`;
-      }
+function ribbonBand(ctx: StyleCtx, rng: SeededRandom, idp: string, lineCount: number, thickness: number, centreY: (nx: number) => number) {
+  const { w, u } = ctx;
+  const xs = sampleX(w, 30, 0.08);
+  const ampA = thickness * rng.range(0.6, 1.1);
+  const waveA = makeWave(rng.fork(1), w, rng.range(0.7, 1.2), ampA);
+  const waveB = makeWave(rng.fork(2), w, rng.range(0.7, 1.2), ampA * rng.range(0.8, 1.3));
+  const gid = `${idp}-g`;
+  const ramp = [ctx.tone(0.55), ctx.tone(1), ctx.tone(0.75)];
+  const defs = [linearGradient(gid, 0, 0, w, 0, [[0, ramp[0]], [0.5, ramp[1]], [1, ramp[2]]])];
+  const parts: string[] = [];
+  const sw = (0.6 + ctx.depth * 1.4) * u;
+  for (let i = 0; i < lineCount; i++) {
+    const t = i / Math.max(1, lineCount - 1);
+    const pts = xs.map((x) => {
+      const nx = x / w;
+      const a = centreY(nx) - thickness * 0.5 + waveA(x);
+      const b = centreY(nx) + thickness * 0.5 + waveB(x);
+      return { x, y: lerp(a, b, t) };
+    });
+    const fade = 0.35 + 0.65 * Math.sin(Math.PI * t);
+    parts.push(`<path d="${pointsToSmoothBezierPath(pts)}" opacity="${op(fade)}"/>`);
+  }
+  return {
+    defs,
+    body: `<g fill="none" stroke="url(#${gid})" stroke-width="${r1(sw)}">${parts.join('')}</g>`,
+    count: lineCount,
+  };
+}
 
-      groups.push({
-        id: `layer-${i + 1}`,
-        opacity: clamp(colorConfig.opacity * lerp(0.55, 0.95, t), 0.15, 1),
-        content: `    <path d="${d}" fill="${paint.fill}" />`,
-      });
-      elementCount++;
+function ribbon(ctx: StyleCtx): StyleOutput {
+  const { h, reach } = ctx;
+  const lines = Math.round(40 + ctx.detail * 90);
+  const thickness = h * (0.1 + ctx.scale * 0.2) * Math.max(0.55, reach);
+  const full = reach >= 0.99;
+  const centre = full
+    ? (nx: number) => h * (0.72 - 0.42 * nx)
+    : (nx: number) => h - h * reach * (0.5 + 0.08 * (nx - 0.5));
+  const a = ribbonBand(ctx, ctx.rng.fork(1), `${ctx.id}-a`, lines, thickness, centre);
+  if (ctx.detail < 0.45) return a;
+  const centre2 = full
+    ? (nx: number) => h * (0.82 - 0.4 * nx)
+    : (nx: number) => h - h * reach * (0.32 + 0.1 * (0.5 - nx));
+  const b = ribbonBand(ctx, ctx.rng.fork(2), `${ctx.id}-b`, Math.round(lines * 0.45), thickness * 0.6, centre2);
+  return { defs: [...a.defs, ...b.defs], body: `<g opacity="0.55">${b.body}</g>${a.body}`, count: a.count + b.count };
+}
+
+/* ------------------------------------------------------------------- lines */
+
+function flowLines(ctx: StyleCtx): StyleOutput {
+  const { w, h, u, rng } = ctx;
+  const n = Math.round(16 + ctx.detail * 44);
+  const xs = sampleX(w, 34, 0.05);
+  const a1 = h * (0.05 + ctx.scale * 0.13);
+  const a2 = a1 * rng.range(0.35, 0.6);
+  // Phase drifts with the line's base height; keeping a*q < 1 means lines never cross.
+  const q1 = 0.48 / a1;
+  const q2 = 0.38 / a2;
+  const k1 = (Math.PI * 2 * rng.range(0.6, 1.1)) / w;
+  const k2 = (Math.PI * 2 * rng.range(1.4, 2.2)) / w;
+  const p1 = rng.range(0, 6.28);
+  const p2 = rng.range(0, 6.28);
+  const gid = `${ctx.id}-g`;
+  const defs = [linearGradient(gid, 0, 0, w, h, [[0, ctx.tone(0.45)], [0.5, ctx.tone(1)], [1, ctx.tone(0.65)]])];
+  const parts: string[] = [];
+  const sw = (1 + ctx.depth * 3.5) * u;
+  for (let i = 0; i < n; i++) {
+    const base = lerp(-0.12 * h, 1.12 * h, i / (n - 1));
+    const pts = xs.map((x) => ({
+      x,
+      y: base + a1 * Math.sin(k1 * x + p1 + base * q1) + a2 * Math.sin(k2 * x + p2 - base * q2),
+    }));
+    parts.push(`<path d="${pointsToSmoothBezierPath(pts)}"/>`);
+  }
+  return {
+    defs,
+    body: `<g fill="none" stroke="url(#${gid})" stroke-width="${r1(sw)}" stroke-linecap="round" opacity="0.9">${parts.join('')}</g>`,
+    count: n,
+  };
+}
+
+/* ------------------------------------------------------------------- bands */
+
+function flowBands(ctx: StyleCtx): StyleOutput {
+  // Colourful filled bands that flow across the page, with a few dots.
+  const { w, h, u, rng } = ctx;
+  const n = Math.round(5 + ctx.detail * 9);
+  const xs = sampleX(w, 30, 0.05);
+  const a1 = h * (0.06 + ctx.scale * 0.14);
+  const a2 = a1 * rng.range(0.3, 0.55);
+  const q1 = 0.5 / a1;
+  const q2 = 0.35 / a2;
+  const k1 = (Math.PI * 2 * rng.range(0.5, 0.9)) / w;
+  const k2 = (Math.PI * 2 * rng.range(1.2, 1.9)) / w;
+  const p1 = rng.range(0, 6.28);
+  const p2 = rng.range(0, 6.28);
+  const tilt = rng.range(-0.25, 0.25) * h;
+  const curve = (base: number) =>
+    xs.map((x) => ({ x, y: base + tilt * (x / w - 0.5) + a1 * Math.sin(k1 * x + p1 + base * q1) + a2 * Math.sin(k2 * x + p2 - base * q2) }));
+  const cols = ctx.colors.length >= 3 ? ctx.colors : ctx.ramp;
+  const parts: string[] = [];
+  const bases = Array.from({ length: n + 1 }, (_, i) => lerp(-0.25 * h, 1.25 * h, i / n));
+  const curves = bases.map(curve);
+  for (let i = 0; i < n; i++) {
+    const upper = curves[i];
+    const lower = curves[i + 1];
+    const d = `${pointsToSmoothBezierPath(upper)}L${r1(lower[lower.length - 1].x)} ${r1(lower[lower.length - 1].y)}${pointsToSmoothBezierPath([...lower].reverse(), 1, false, true)}Z`;
+    const color = i % 2 === 0 && ctx.depth < 0.5 ? ctx.bg : cols[i % cols.length];
+    parts.push(`<path d="${d}" fill="${color}"/>`);
+    if (rng.chance(0.35 + ctx.detail * 0.3)) {
+      const pi = rng.int(4, xs.length - 5);
+      const y = (upper[pi].y + lower[pi].y) / 2;
+      const r = Math.min(Math.abs(lower[pi].y - upper[pi].y) * 0.2, 18 * u);
+      if (r > 2 * u) parts.push(`<circle cx="${r1(upper[pi].x)}" cy="${r1(y)}" r="${r1(r)}" fill="${ctx.dark ? '#FFFFFF' : ctx.bg}"/>`);
     }
   }
-
-  return assembleSvgDocument({
-    width,
-    height,
-    engine: 'wave',
-    seed,
-    backgroundColor: colorConfig.backgroundColor,
-    defs,
-    groups,
-    elementCount,
-  });
+  return { defs: [], body: parts.join(''), count: n };
 }
+
+/* ------------------------------------------------------------------- frame */
+
+function curvedFrame(ctx: StyleCtx): StyleOutput {
+  // Corporate frame: a swoosh along the bottom and a mirrored one at the top.
+  const bottom = swooshBlock(ctx, lerp(0.2, 0.32, ctx.scale), ctx.rng.fork(1), `${ctx.id}-a`);
+  const top = swooshBlock({ ...ctx, detail: ctx.detail * 0.6 }, lerp(0.14, 0.24, ctx.scale), ctx.rng.fork(2), `${ctx.id}-b`);
+  return {
+    defs: [...bottom.defs, ...top.defs],
+    body: `${bottom.body}<g transform="matrix(-1 0 0 -1 ${ctx.w} ${ctx.h})">${top.body}</g>`,
+    count: bottom.count + top.count,
+  };
+}
+
+export const WAVE_ENGINE: EngineDef = {
+  id: 'wave',
+  name: 'Abstract Waves',
+  shortName: 'Waves',
+  description: 'Papercut layers, corporate swooshes, silk ribbons and flowing lines',
+  sliders: {
+    detail: { label: 'Layers', hint: 'How many waves or lines' },
+    scale: { label: 'Wave Height', hint: 'How tall and wide the waves are' },
+    depth: { label: 'Depth', hint: 'Shadows, shading and line weight' },
+  },
+  styles: [
+    { id: 'papercut', label: 'Papercut Layers', description: 'Stacked paper waves with soft shadows', kind: 'anchored', render: papercut },
+    { id: 'swoosh', label: 'Corporate Swoosh', description: 'Sweeping bands with accent lines', kind: 'anchored', render: swoosh },
+    { id: 'ribbon', label: 'Silk Ribbon', description: 'Hundreds of fine lines twisting into a ribbon', kind: 'anchored', render: ribbon },
+    { id: 'lines', label: 'Flowing Lines', description: 'Even wavy lines across the canvas', kind: 'field', render: flowLines },
+    { id: 'bands', label: 'Colour Flow', description: 'Bold flowing colour bands with dots', kind: 'field', render: flowBands },
+    { id: 'frame', label: 'Curved Frame', description: 'Swooshes at the top and bottom', kind: 'field', veil: false, render: curvedFrame },
+  ],
+};

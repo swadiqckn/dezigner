@@ -17,7 +17,7 @@ export default function LivePreview({ result, composition }: LivePreviewProps) {
   const aspectRatio = `${result.width} / ${result.height}`;
 
   const renderSafeGuideOverlay = () => {
-    if (!showSafeGuide || composition.mode === 'balanced' || composition.mode === 'full-coverage') {
+    if (!showSafeGuide || composition.mode === 'balanced') {
       return null;
     }
     const pct = `${Math.round(composition.safeAreaSize * 100)}%`;
@@ -37,10 +37,10 @@ export default function LivePreview({ result, composition }: LivePreviewProps) {
         break;
       case 'center-focus':
         style = {
-          left: '20%',
-          right: '20%',
-          top: '20%',
-          bottom: '20%',
+          left: `${Math.round((0.5 - composition.safeAreaSize / 2) * 100)}%`,
+          right: `${Math.round((0.5 - composition.safeAreaSize / 2) * 100)}%`,
+          top: `${Math.round((0.5 - composition.safeAreaSize / 2) * 100)}%`,
+          bottom: `${Math.round((0.5 - composition.safeAreaSize / 2) * 100)}%`,
           borderRadius: '16px',
         };
         break;
@@ -61,16 +61,14 @@ export default function LivePreview({ result, composition }: LivePreviewProps) {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center flex-1 min-h-0 bg-slate-100 rounded-2xl border border-slate-200 p-4 relative overflow-hidden">
+    <div className="flex flex-col items-center justify-center flex-1 min-h-[280px] md:min-h-0 bg-slate-100 rounded-2xl border border-slate-200 p-4 relative overflow-hidden">
       {/* Top Info Pill */}
       <div className="w-full flex items-center justify-between mb-2 shrink-0">
         <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500">
           <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200 font-semibold text-slate-700">
             {result.width} × {result.height}
           </span>
-          <span>{result.layerCount} groups</span>
-          <span>•</span>
-          <span>{result.elementCount} SVG elements</span>
+          <span className="hidden sm:inline">{Math.max(1, Math.round(result.svg.length / 1024))} KB vector</span>
         </div>
 
         <button
@@ -83,7 +81,7 @@ export default function LivePreview({ result, composition }: LivePreviewProps) {
           }`}
         >
           {showSafeGuide ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-          <span>Safe Guide</span>
+          <span>Text area</span>
         </button>
       </div>
 

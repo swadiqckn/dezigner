@@ -238,9 +238,12 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't intercept shortcuts when editing text in input or textarea
+      const active = document.activeElement as HTMLElement | null;
       if (
-        document.activeElement?.tagName === 'INPUT' ||
-        document.activeElement?.tagName === 'TEXTAREA' ||
+        active?.tagName === 'INPUT' ||
+        active?.tagName === 'TEXTAREA' ||
+        active?.tagName === 'SELECT' ||
+        active?.isContentEditable ||
         editingTextId !== null
       ) {
         return;
@@ -249,6 +252,51 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
       const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
       const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
       const store = useEditorStore.getState();
+
+      // While a dialog is open, its own keys win: arrows, Delete or Ctrl+A
+      // must not edit the poster hidden behind it.
+      if (
+        store.isGenerativeStudioOpen ||
+        store.isExportModalOpen ||
+        store.isPreviewModalOpen ||
+        store.isErpModalOpen ||
+        store.isShortcutsModalOpen ||
+        store.isCreateNewModalOpen ||
+        store.isBulkModalOpen
+      ) {
+        return;
+      }
+
+      if (cmdOrCtrl && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        window.dispatchEvent(new Event('dezigner:save'));
+        return;
+      }
+      if (cmdOrCtrl && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        if (selectedLayerIds.length > 0) store.duplicateSelected();
+        return;
+      }
+      if (cmdOrCtrl && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        store.setIsExportModalOpen(true);
+        return;
+      }
+      if (cmdOrCtrl && e.key === '0') {
+        e.preventDefault();
+        store.resetZoomPan();
+        return;
+      }
+      if (!cmdOrCtrl && e.key === '?') {
+        e.preventDefault();
+        store.setIsShortcutsModalOpen(true);
+        return;
+      }
+      if (!cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        selectedLayerIds.forEach((id) => store.toggleVisibility(id));
+        return;
+      }
 
       if ((e.key === 'Delete' || e.key === 'Backspace') && !cmdOrCtrl) {
         e.preventDefault();

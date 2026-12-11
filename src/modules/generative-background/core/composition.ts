@@ -1,160 +1,115 @@
 import { CompositionConfig, CompositionMode } from '../types/generator';
-import { clamp, lerp, Point2D, smoothstep } from './math';
-import { SeededRandom } from './random';
+import { clamp, smoothstep } from './math';
 
-export const COMPOSITION_MODES: Array<{
-  id: CompositionMode;
-  label: string;
-  description: string;
-}> = [
-  { id: 'balanced', label: 'Balanced', description: 'Evenly distributed across the poster' },
-  { id: 'left-text', label: 'Left Text Space', description: 'Keeps left region calm for typography' },
-  { id: 'right-text', label: 'Right Text Space', description: 'Keeps right region calm for typography' },
-  { id: 'top-text', label: 'Top Text Space', description: 'Leaves upper area open for headlines' },
-  { id: 'bottom-text', label: 'Bottom Text Space', description: 'Leaves lower area open for footers' },
-  { id: 'center-focus', label: 'Centre Focus', description: 'Frames a clear central focal zone' },
-  { id: 'diagonal', label: 'Diagonal', description: 'Dynamic corner-to-corner visual flow' },
-  { id: 'full-coverage', label: 'Full Coverage', description: 'Rich edge-to-edge pattern coverage' },
-  { id: 'minimal', label: 'Minimal', description: 'Sparse, airy, high-whitespace layout' },
+export const COMPOSITION_MODES: Array<{ id: CompositionMode; label: string; description: string }> = [
+  { id: 'balanced', label: 'Full Design', description: 'The pattern uses the whole canvas' },
+  { id: 'top-text', label: 'Text on Top', description: 'Keeps the top calm for a headline' },
+  { id: 'bottom-text', label: 'Text at Bottom', description: 'Keeps the bottom calm for text' },
+  { id: 'left-text', label: 'Text on Left', description: 'Keeps the left side calm for text' },
+  { id: 'right-text', label: 'Text on Right', description: 'Keeps the right side calm for text' },
+  { id: 'center-focus', label: 'Text in Centre', description: 'Frames a calm centre area' },
 ];
 
-export function getDefaultFocalForMode(mode: CompositionMode): { focalX: number; focalY: number } {
+const VALID_MODES = new Set<CompositionMode>(COMPOSITION_MODES.map((m) => m.id));
+
+export function sanitizeComposition(c: Partial<CompositionConfig> | undefined): CompositionConfig {
+  const mode = c?.mode && VALID_MODES.has(c.mode) ? c.mode : 'balanced';
+  return { mode, safeAreaSize: clamp(Number(c?.safeAreaSize) || 0.4, 0.2, 0.6) };
+}
+
+/**
+ * An "anchored" style always draws its content rising from the bottom edge of a
+ * virtual canvas. A frame maps that virtual canvas onto the real one so the same
+ * style can hug the bottom, top, left or right edge.
+ */
+export interface AnchorFrame {
+  vw: number;
+  vh: number;
+  transform: string;
+}
+
+export function anchorFrames(w: number, h: number, mode: CompositionMode): AnchorFrame[] {
+  const identity: AnchorFrame = { vw: w, vh: h, transform: '' };
+  const flipV: AnchorFrame = { vw: w, vh: h, transform: `matrix(1 0 0 -1 0 ${h})` };
   switch (mode) {
-    case 'left-text':
-      return { focalX: 0.78, focalY: 0.5 };
-    case 'right-text':
-      return { focalX: 0.22, focalY: 0.5 };
-    case 'top-text':
-      return { focalX: 0.5, focalY: 0.78 };
     case 'bottom-text':
-      return { focalX: 0.5, focalY: 0.22 };
+      return [flipV];
+    case 'left-text':
+      // virtual bottom -> real right edge
+      return [{ vw: h, vh: w, transform: 'matrix(0 1 1 0 0 0)' }];
+    case 'right-text':
+      // virtual bottom -> real left edge
+      return [{ vw: h, vh: w, transform: `matrix(0 1 -1 0 ${w} 0)` }];
     case 'center-focus':
-      return { focalX: 0.5, focalY: 0.5 };
-    case 'diagonal':
-      return { focalX: 0.75, focalY: 0.75 };
+      return [identity, flipV];
     default:
-      return { focalX: 0.5, focalY: 0.5 };
+      return [identity];
   }
 }
 
-/**
- * Evaluates how strongly elements should appear at normalized coordinates (nx, ny) in [0, 1].
- * Returns a weight in [0.05, 1.0] that directly modulates size, density, opacity, and placement.
- */
-export function evaluateCompositionWeight(
-  nx: number,
-  ny: number,
-  composition: CompositionConfig
-): number {
-  const { mode, safeAreaSize, focalX, focalY, visualDensity, balance } = composition;
-  const safe = clamp(safeAreaSize, 0.08, 0.65);
-
-  let modeWeight = 1;
-
-  switch (mode) {
-    case 'left-text': {
-      modeWeight = smoothstep(safe * 0.35, safe + 0.25, nx);
-      break;
-    }
-    case 'right-text': {
-      modeWeight = smoothstep(safe * 0.35, safe + 0.25, 1 - nx);
-      break;
-    }
-    case 'top-text': {
-      modeWeight = smoothstep(safe * 0.35, safe + 0.25, ny);
-      break;
-    }
-    case 'bottom-text': {
-      modeWeight = smoothstep(safe * 0.35, safe + 0.25, 1 - ny);
-      break;
-    }
-    case 'center-focus': {
-      const dist = Math.hypot(nx - focalX, ny - focalY);
-      modeWeight = smoothstep(safe * 0.3, safe + 0.3, dist);
-      break;
-    }
-    case 'diagonal': {
-      const diag = (nx + ny) * 0.5;
-      modeWeight = smoothstep(safe * 0.25, safe + 0.35, diag);
-      break;
-    }
-    case 'minimal': {
-      const dist = Math.hypot(nx - focalX, ny - focalY);
-      modeWeight = 0.25 + 0.75 * (1 - smoothstep(0.1, 0.75, dist));
-      break;
-    }
-    case 'full-coverage': {
-      modeWeight = 1.0;
-      break;
-    }
-    case 'balanced':
-    default: {
-      const dist = Math.hypot(nx - focalX, ny - focalY);
-      modeWeight = lerp(1.0, 0.65 + 0.35 * (1 - clamp(dist, 0, 1)), 0.4);
-      break;
-    }
-  }
-
-  // Blend between strict mode weight and uniform balance
-  const balancedWeight = lerp(modeWeight, 0.85, (1 - balance) * 0.45);
-  return clamp(balancedWeight * clamp(visualDensity, 0.15, 1), 0.04, 1);
-}
-
-/**
- * Samples a 2D point on the canvas biased by the active composition mode (rejection sampling).
- */
-export function sampleCompositionPoint(
-  rng: SeededRandom,
-  width: number,
-  height: number,
-  composition: CompositionConfig,
-  padding = 0
-): Point2D {
-  let bestPt: Point2D = {
-    x: rng.range(-padding, width + padding),
-    y: rng.range(-padding, height + padding),
-  };
-  let bestScore = -1;
-
-  const attempts = composition.mode === 'full-coverage' ? 1 : 5;
-  for (let i = 0; i < attempts; i++) {
-    const x = rng.range(-padding, width + padding);
-    const y = rng.range(-padding, height + padding);
-    const nx = clamp(x / Math.max(1, width), 0, 1);
-    const ny = clamp(y / Math.max(1, height), 0, 1);
-    const w = evaluateCompositionWeight(nx, ny, composition);
-    if (rng.next() <= w) {
-      return { x, y };
-    }
-    if (w > bestScore) {
-      bestScore = w;
-      bestPt = { x, y };
-    }
-  }
-  return bestPt;
-}
-
-/**
- * Returns a horizontal/vertical anchor bias for wave/organic layers based on composition.
- */
-export function getCompositionWaveBias(composition: CompositionConfig): {
-  xShift: number;
-  yShift: number;
-  amplitudeScale: number;
-} {
+/** How much of the virtual height an anchored style may fill. */
+export function anchorReach(composition: CompositionConfig): number {
   const safe = composition.safeAreaSize;
   switch (composition.mode) {
-    case 'left-text':
-      return { xShift: safe * 0.45, yShift: 0, amplitudeScale: 0.9 };
-    case 'right-text':
-      return { xShift: -safe * 0.45, yShift: 0, amplitudeScale: 0.9 };
-    case 'top-text':
-      return { xShift: 0, yShift: safe * 0.48, amplitudeScale: 0.85 };
-    case 'bottom-text':
-      return { xShift: 0, yShift: -safe * 0.48, amplitudeScale: 0.85 };
-    case 'minimal':
-      return { xShift: 0, yShift: 0.15, amplitudeScale: 0.65 };
+    case 'balanced':
+      return 1;
+    case 'center-focus':
+      return clamp((1 - safe) / 2, 0.18, 0.42);
     default:
-      return { xShift: 0, yShift: 0, amplitudeScale: 1 };
+      return clamp(1 - safe, 0.35, 0.8);
   }
+}
+
+/**
+ * For styles that cover the whole canvas: 0 inside the text area, 1 where the
+ * pattern may be at full strength.
+ */
+export function fieldWeight(nx: number, ny: number, composition: CompositionConfig): number {
+  const safe = composition.safeAreaSize;
+  const feather = 0.14;
+  switch (composition.mode) {
+    case 'top-text':
+      return smoothstep(safe - feather * 0.5, safe + feather, ny);
+    case 'bottom-text':
+      return smoothstep(safe - feather * 0.5, safe + feather, 1 - ny);
+    case 'left-text':
+      return smoothstep(safe - feather * 0.5, safe + feather, nx);
+    case 'right-text':
+      return smoothstep(safe - feather * 0.5, safe + feather, 1 - nx);
+    case 'center-focus': {
+      const d = Math.hypot((nx - 0.5) / 0.5, (ny - 0.5) / 0.5);
+      return smoothstep(safe * 0.9, safe * 0.9 + 0.35, d);
+    }
+    default:
+      return 1;
+  }
+}
+
+/** A soft wash of the background colour over the text area, for full-canvas styles. */
+export function buildVeil(
+  id: string,
+  w: number,
+  h: number,
+  bg: string,
+  composition: CompositionConfig,
+  strength = 0.88
+): { defs: string[]; body: string } {
+  const { mode, safeAreaSize: safe } = composition;
+  if (mode === 'balanced') return { defs: [], body: '' };
+  const o = strength;
+  if (mode === 'center-focus') {
+    const def = `<radialGradient id="${id}" cx="50%" cy="50%" r="${Math.round((safe * 0.5 + 0.22) * 100)}%"><stop offset="0" stop-color="${bg}" stop-opacity="${o}"/><stop offset="0.55" stop-color="${bg}" stop-opacity="${o * 0.75}"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></radialGradient>`;
+    return { defs: [def], body: `<rect width="${w}" height="${h}" fill="url(#${id})"/>` };
+  }
+  const dirs: Record<string, [number, number, number, number]> = {
+    'top-text': [0, 0, 0, 1],
+    'bottom-text': [0, 1, 0, 0],
+    'left-text': [0, 0, 1, 0],
+    'right-text': [1, 0, 0, 0],
+  };
+  const [x1, y1, x2, y2] = dirs[mode];
+  const stopA = clamp(safe * 0.75, 0.05, 0.6);
+  const stopB = clamp(safe + 0.18, 0.2, 0.85);
+  const def = `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${bg}" stop-opacity="${o}"/><stop offset="${stopA}" stop-color="${bg}" stop-opacity="${o * 0.9}"/><stop offset="${stopB}" stop-color="${bg}" stop-opacity="0"/></linearGradient>`;
+  return { defs: [def], body: `<rect width="${w}" height="${h}" fill="url(#${id})"/>` };
 }

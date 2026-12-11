@@ -1,7 +1,7 @@
 import { useEditorStore } from '@/store/useEditorStore';
 import { svgToDataUrl } from '../core/svgRenderer';
 import { EngineId } from '../types/generator';
-import { ENGINE_META } from '../types/parameters';
+import { ENGINES, getStyle } from '../engines';
 import { useGenerativeStore } from '../store/useGenerativeStore';
 
 export type ApplyMode = 'replace' | 'layer' | 'fill';
@@ -23,11 +23,11 @@ export function applyGeneratedBackgroundToEditor(
 ): void {
   const store = useEditorStore.getState();
   const dataUrl = svgToDataUrl(svg);
-  const engineName = ENGINE_META[engine]?.shortName || engine;
+  const genState = useGenerativeStore.getState();
+  const engineName = getStyle(engine, genState.parameters[engine]?.style)?.label || ENGINES[engine]?.shortName || engine;
   const label = `${engineName} (#${seed})`;
 
   // Always record in Created Backgrounds library so it is available as a fill for elements & fonts
-  const genState = useGenerativeStore.getState();
   genState.saveCreatedBackground({
     name: label,
     engine,
@@ -35,9 +35,7 @@ export function applyGeneratedBackgroundToEditor(
     dataUrl,
     backgroundColor,
     configSnapshot: {
-      controlMode: genState.controlMode,
-      beginner: { ...genState.beginner },
-      color: { ...genState.color },
+      color: { ...genState.color, colors: [...genState.color.colors] },
       composition: { ...genState.composition },
       engineParams: { ...genState.parameters[engine] },
     },

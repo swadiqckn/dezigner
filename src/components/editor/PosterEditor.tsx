@@ -288,7 +288,23 @@ export default function PosterEditor() {
       if (state.bulkActiveIndex !== null) return;
       saveProjectToCache(state.getWorkFile());
     }, 60000);
-    return () => clearInterval(interval);
+    // Also save when the tab is hidden or closed, so the last minute of work
+    // is never lost.
+    const saveNow = () => {
+      const state = useEditorStore.getState();
+      if (state.bulkActiveIndex !== null) return;
+      saveProjectToCache(state.getWorkFile());
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', saveNow);
+    };
   }, []);
 
   return (
