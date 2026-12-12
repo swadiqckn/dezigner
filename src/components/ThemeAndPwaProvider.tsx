@@ -76,7 +76,15 @@ export default function ThemeAndPwaProvider() {
     window.addEventListener(THEME_CHANGE_EVENT, sync);
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      if (process.env.NODE_ENV === 'production') {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      } else {
+        // In development a cached worker serves stale code: remove it.
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => regs.forEach((r) => r.unregister()))
+          .catch(() => {});
+      }
     }
 
     if ('launchQueue' in window && typeof (window as any).launchQueue?.setConsumer === 'function') {

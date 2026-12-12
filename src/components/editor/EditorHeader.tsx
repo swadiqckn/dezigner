@@ -87,6 +87,17 @@ export default function EditorHeader() {
     setTimeout(() => setJustSaved(false), 2000);
   };
 
+  // Ctrl/⌘+S anywhere in the editor saves through the same path as the button.
+  const saveRef = useRef(handleSaveToCache);
+  useEffect(() => {
+    saveRef.current = handleSaveToCache;
+  });
+  useEffect(() => {
+    const onSave = () => void saveRef.current();
+    window.addEventListener('dezigner:save', onSave);
+    return () => window.removeEventListener('dezigner:save', onSave);
+  }, []);
+
   const handleOpenWorkFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';

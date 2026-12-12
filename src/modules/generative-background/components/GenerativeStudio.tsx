@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
-import { useGenerativeStore } from '../store/useGenerativeStore';
+import { selectGeneratorConfig, useGenerativeStore } from '../store/useGenerativeStore';
 import { generateBackgroundSvg } from '../engines';
 import {
   applyGeneratedBackgroundToEditor,
@@ -58,12 +58,19 @@ export default function GenerativeStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, docWidth, docHeight]);
 
-  // Close on Escape
+  // Escape closes; R randomizes (outside text fields).
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsOpen(false);
+        return;
+      }
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        useGenerativeStore.getState().randomize();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -71,31 +78,9 @@ export default function GenerativeStudio() {
   }, [isOpen, setIsOpen]);
 
   const result = useMemo(
-    () =>
-      generateBackgroundSvg({
-        engine: genState.engine,
-        seed: genState.seed,
-        width: genState.width,
-        height: genState.height,
-        controlMode: genState.controlMode,
-        beginner: genState.beginner,
-        color: genState.color,
-        composition: genState.composition,
-        parameters: genState.parameters,
-        locks: genState.locks,
-      }),
-    [
-      genState.engine,
-      genState.seed,
-      genState.width,
-      genState.height,
-      genState.controlMode,
-      genState.beginner,
-      genState.color,
-      genState.composition,
-      genState.parameters,
-      genState.locks,
-    ]
+    () => generateBackgroundSvg(selectGeneratorConfig(genState)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [genState.engine, genState.seed, genState.width, genState.height, genState.color, genState.composition, genState.parameters]
   );
 
   if (!isOpen) return null;
@@ -105,7 +90,7 @@ export default function GenerativeStudio() {
       result.svg,
       result.width,
       result.height,
-      genState.color.backgroundColor,
+      result.background,
       genState.engine,
       genState.seed,
       mode
@@ -119,8 +104,8 @@ export default function GenerativeStudio() {
   };
 
   const TABS: Array<{ id: StudioTab; label: string; icon: React.ElementType }> = [
-    { id: 'controls', label: 'Controls', icon: SlidersHorizontal },
-    { id: 'presets', label: 'Recipes', icon: Bookmark },
+    { id: 'controls', label: 'Style', icon: SlidersHorizontal },
+    { id: 'presets', label: 'Presets', icon: Bookmark },
     { id: 'colors', label: 'Colours', icon: Palette },
     { id: 'composition', label: 'Layout', icon: LayoutTemplate },
   ];
@@ -139,7 +124,7 @@ export default function GenerativeStudio() {
                 Generative Background Studio
               </h2>
               <p className="text-[11px] text-slate-500 hidden sm:block">
-                Procedural vector SVG backgrounds powered by mathematical geometry
+                Pick a style, a palette and where your text goes
               </p>
             </div>
           </div>
@@ -168,7 +153,7 @@ export default function GenerativeStudio() {
         {/* Main Workspace Body */}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
           {/* Left Controls Column */}
-          <div className="w-full md:w-[370px] border-b md:border-b-0 md:border-r border-slate-200 flex flex-col shrink-0 max-h-[46vh] md:max-h-none bg-white">
+          <div className="w-full md:w-[400px] border-b md:border-b-0 md:border-r border-slate-200 flex flex-col shrink-0 max-h-[42vh] md:max-h-none bg-white">
             {/* Engine Selector */}
             <div className="p-3 border-b border-slate-100 shrink-0">
               <GeneratorSelector />
@@ -223,6 +208,7 @@ export default function GenerativeStudio() {
             >
               <Shuffle className="w-3.5 h-3.5 text-purple-600" />
               <span>Randomize</span>
+              <kbd className="hidden md:inline text-[10px] font-mono px-1 rounded bg-white border border-slate-200 text-slate-500">R</kbd>
             </button>
             <button
               type="button"
