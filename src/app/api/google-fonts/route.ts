@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 
-const GOOGLE_FONTS_API_KEY =
-  process.env.GOOGLE_FONTS_API_KEY || 'AIzaSyBfOEU_76sMmBa6IIbbtq6M1DHMWSwQDzs';
+// Set GOOGLE_FONTS_API_KEY in the deployment's environment settings.
+// Without it, the font picker keeps using its built-in list of popular fonts.
+const GOOGLE_FONTS_API_KEY = process.env.GOOGLE_FONTS_API_KEY;
 
 export interface GoogleFontApiItem {
   family: string;
@@ -17,6 +18,13 @@ export async function GET() {
   const now = Date.now();
   if (cachedFonts && now - lastFetchedAt < CACHE_TTL_MS) {
     return NextResponse.json({ fonts: cachedFonts, total: cachedFonts.length });
+  }
+
+  if (!GOOGLE_FONTS_API_KEY) {
+    return NextResponse.json(
+      { error: 'Google Fonts API key is not configured', fonts: cachedFonts || [] },
+      { status: cachedFonts ? 200 : 503 }
+    );
   }
 
   try {
