@@ -25,6 +25,10 @@ import { parseCSVText, resolveTextParam } from '@/utils/csvUtils';
 import { exportRows, ExportFormat } from '@/utils/bulkExport';
 import { ShieldCheck, X } from 'lucide-react';
 
+/** `?render=1`: another site loads the editor out of sight to draw one poster. */
+const isRenderMode = () =>
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('render');
+
 export default function PosterEditor() {
   const [stageInstance, setStageInstance] = useState<Konva.Stage | null>(null);
   const [showInjectedBanner, setShowInjectedBanner] = useState(false);
@@ -76,6 +80,8 @@ export default function PosterEditor() {
       params.get('csvData');
 
     const init = async () => {
+      if (isRenderMode()) return;
+
       let loadedExternal = false;
 
       // A. Load Project Work File from URL parameter
@@ -247,6 +253,21 @@ export default function PosterEditor() {
             enterBulkPreview(0);
           }
         }
+      } else if (data.type === 'RENDER_POSTER' && stageInstance && isRenderMode() && event.source === window.parent) {
+        const reply = (message: object) =>
+          window.parent.postMessage({ requestId: data.requestId, ...message }, event.origin);
+        try {
+          const { project, rows } = data.payload || {};
+          if (!Array.isArray(project?.layers)) throw new Error('This design file cannot be read.');
+          if (!Array.isArray(rows) || rows.length === 0) throw new Error('There are no rows to draw.');
+          loadWorkFile(project);
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          await exportRows(stageInstance, rows, 'png', async (blob, index) => {
+            if (index === 0) reply({ type: 'POSTER_RENDERED', blob });
+          });
+        } catch (error) {
+          reply({ type: 'POSTER_ERROR', message: error instanceof Error ? error.message : 'Render failed.' });
+        }
       } else if (data.type === 'TRIGGER_EXPORT' && stageInstance) {
         const format = data.payload?.format || 'png';
         const scale = data.payload?.scale || 2;
@@ -278,11 +299,15 @@ export default function PosterEditor() {
     };
 
     window.addEventListener('message', handleMessage);
+    if (stageInstance && isRenderMode() && window.parent !== window) {
+      window.parent.postMessage({ type: 'DEZIGNER_READY' }, '*');
+    }
     return () => window.removeEventListener('message', handleMessage);
   }, [stageInstance, loadFromConfig, loadWorkFile, applyTemplateValues, setBulkRows, enterBulkPreview]);
 
   // Auto-save to browser cache every 1 minute (60,000 ms)
   useEffect(() => {
+    if (isRenderMode()) return;
     const interval = setInterval(() => {
       const state = useEditorStore.getState();
       if (state.bulkActiveIndex !== null) return;
