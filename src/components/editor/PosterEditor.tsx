@@ -29,6 +29,10 @@ import { ShieldCheck, X } from 'lucide-react';
 const isRenderMode = () =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('render');
 
+/** `?from=fezt`: Fezt opens a tab and sends it a design with the event's rows. */
+const isOpenedByFezt = () =>
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('from') === 'fezt';
+
 export default function PosterEditor() {
   const [stageInstance, setStageInstance] = useState<Konva.Stage | null>(null);
   const [showInjectedBanner, setShowInjectedBanner] = useState(false);
@@ -80,7 +84,7 @@ export default function PosterEditor() {
       params.get('csvData');
 
     const init = async () => {
-      if (isRenderMode()) return;
+      if (isRenderMode() || isOpenedByFezt()) return;
 
       let loadedExternal = false;
 
@@ -302,12 +306,15 @@ export default function PosterEditor() {
     if (stageInstance && isRenderMode() && window.parent !== window) {
       window.parent.postMessage({ type: 'DEZIGNER_READY' }, '*');
     }
+    if (stageInstance && isOpenedByFezt()) {
+      window.opener?.postMessage({ type: 'DEZIGNER_READY' }, '*');
+    }
     return () => window.removeEventListener('message', handleMessage);
   }, [stageInstance, loadFromConfig, loadWorkFile, applyTemplateValues, setBulkRows, enterBulkPreview]);
 
   // Auto-save to browser cache every 1 minute (60,000 ms)
   useEffect(() => {
-    if (isRenderMode()) return;
+    if (isRenderMode() || isOpenedByFezt()) return;
     const interval = setInterval(() => {
       const state = useEditorStore.getState();
       if (state.bulkActiveIndex !== null) return;
