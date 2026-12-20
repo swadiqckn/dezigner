@@ -5,6 +5,7 @@ import Konva from 'konva';
 import * as XLSX from 'xlsx';
 import { useEditorStore } from '@/store/useEditorStore';
 import { exportCanvas } from '@/utils/exportUtils';
+import BulkProgressOverlay from '../modals/BulkProgressOverlay';
 import { parseCSVText, rowValue } from '@/utils/csvUtils';
 import { toPosterRows } from '@/utils/posterRows';
 import {
@@ -70,6 +71,7 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
   const [format, setFormat] = useState<'png' | 'jpg' | 'pdf'>('png');
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
+  const cancelled = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -206,7 +208,9 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
     const prevActiveIdx = bulkActiveIndex;
 
     try {
+      cancelled.current = false;
       for (let i = 0; i < rows.length; i++) {
+        if (cancelled.current) break;
         setProgress({ current: i + 1, total: rows.length });
         const rowData = rows[i];
 
@@ -274,6 +278,15 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
 
   return (
     <div className="flex flex-col h-full space-y-3">
+      {isGenerating && (
+        <BulkProgressOverlay
+          current={progress.current}
+          total={progress.total}
+          onCancel={() => {
+            cancelled.current = true;
+          }}
+        />
+      )}
       {/* Mode Switcher: Table vs Paste CSV */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">

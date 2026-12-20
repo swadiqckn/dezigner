@@ -1,5 +1,5 @@
-import jsPDF from "jspdf";
 import Konva from "konva";
+import { buildVectorPdf } from "./vectorPdf";
 
 export interface ExportOptions {
   format: "png" | "jpg" | "pdf";
@@ -43,31 +43,13 @@ export async function exportCanvas(
   transformers.forEach((t) => t.visible(false));
 
   try {
-    // Generate high resolution data URL using pixelRatio
-    const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
-    const dataUrl = stage.toDataURL({
-      pixelRatio: scale,
-      mimeType,
-      quality: format === "jpg" ? quality : undefined,
-    });
-
     if (format === "pdf") {
-      const width = stage.width();
-      const height = stage.height();
-      const orientation = width >= height ? "landscape" : "portrait";
-
-      const pdf = new jsPDF({
-        orientation,
-        unit: "px",
-        format: [width, height],
-        hotfixes: ["px_scaling"],
-      });
-
-      pdf.addImage(dataUrl, "PNG", 0, 0, width, height, undefined, "FAST");
+      // Text and shapes stay sharp at any zoom; see utils/vectorPdf.
+      const pdf = await buildVectorPdf(stage);
       const pdfBlob = pdf.output("blob");
       if (deliver) {
         await deliver(pdfBlob);
-        return dataUrl;
+        return pdf.output("datauristring");
       }
       const blobUrl = URL.createObjectURL(pdfBlob);
       const link = document.createElement("a");
@@ -77,8 +59,16 @@ export async function exportCanvas(
       link.click();
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-      return dataUrl;
+      return pdf.output("datauristring");
     }
+
+    // Generate high resolution data URL using pixelRatio
+    const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
+    const dataUrl = stage.toDataURL({
+      pixelRatio: scale,
+      mimeType,
+      quality: format === "jpg" ? quality : undefined,
+    });
 
     if (deliver) {
       await deliver(await (await fetch(dataUrl)).blob());

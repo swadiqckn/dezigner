@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Konva from 'konva';
 import { useEditorStore } from '@/store/useEditorStore';
 import { exportCanvas } from '@/utils/exportUtils';
+import BulkProgressOverlay from './BulkProgressOverlay';
 import { parseCSVText, rowValue } from '@/utils/csvUtils';
 import { toPosterRows } from '@/utils/posterRows';
 import { 
@@ -75,6 +76,7 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
   const [format, setFormat] = useState<'png' | 'jpg' | 'pdf'>('png');
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
+  const cancelled = useRef(false);
   const [copiedSchema, setCopiedSchema] = useState(false);
   const csvInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -199,7 +201,9 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
     const prevActiveIdx = bulkActiveIndex;
 
     try {
+      cancelled.current = false;
       for (let i = 0; i < rows.length; i++) {
+        if (cancelled.current) break;
         setProgress({ current: i + 1, total: rows.length });
         const rowData = rows[i];
 
@@ -259,6 +263,15 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 md:hidden bg-slate-900/50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+      {isGenerating && (
+        <BulkProgressOverlay
+          current={progress.current}
+          total={progress.total}
+          onCancel={() => {
+            cancelled.current = true;
+          }}
+        />
+      )}
       <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
