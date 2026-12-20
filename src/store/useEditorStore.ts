@@ -1310,7 +1310,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
           const val = rowValue(rowData, key);
           if (val === undefined) return l;
           if (l.type === 'text') return { ...l, text: val };
-          if (l.type === 'image') return { ...l, src: val };
+          // a row without a picture keeps the design's placeholder
+          if (l.type === 'image') return val ? { ...l, src: val } : l;
           if (l.type === 'icon') {
             return { ...l, iconName: val, svgString: val.startsWith('M') ? val : (l as any).svgString };
           }
