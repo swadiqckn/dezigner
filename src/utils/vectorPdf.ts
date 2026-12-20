@@ -51,7 +51,7 @@ async function loadFace(family: string, weight: number, italic: boolean): Promis
 
   const id = family.toLowerCase().replace(/\s+/g, '-');
   const style = italic ? 'italic' : 'normal';
-  for (const w of weight === 400 ? [400] : [weight, 400]) {
+  for (const w of weightOrder(family, weight, style)) {
     const url = (subset: string) => `https://cdn.jsdelivr.net/fontsource/fonts/${id}@latest/${subset}-${w}-${style}.ttf`;
     const latin = await fetchFont(url('latin'));
     if (!latin) continue;
@@ -59,6 +59,26 @@ async function loadFace(family: string, weight: number, italic: boolean): Promis
     return { fonts: extended ? [latin, extended] : [latin], embolden: weight >= 600 && w < 600 };
   }
   return null;
+}
+
+/**
+ * The weights to look for, best first, picked from what the page has for this
+ * family the way the browser picks one (CSS font matching).
+ */
+function weightOrder(family: string, wanted: number, style: string): number[] {
+  const loaded = new Set<number>();
+  document.fonts.forEach((face) => {
+    if (face.family.replace(/['"]/g, '') !== family || face.style !== style) return;
+    const [low, high = low] = face.weight.replace('normal', '400').replace('bold', '700').split(' ').map(Number);
+    // A variable font covers a range and is drawn at the wanted weight itself.
+    loaded.add(Math.min(high, Math.max(low, wanted)));
+  });
+  const all = loaded.size ? [...loaded] : [400, 700];
+  const up = all.filter((w) => w >= wanted).sort((x, y) => x - y);
+  const down = all.filter((w) => w < wanted).sort((x, y) => y - x);
+  if (wanted > 500) return [...up, ...down];
+  if (wanted < 400) return [...down, ...up];
+  return [...up.filter((w) => w <= 500), ...down, ...up.filter((w) => w > 500)];
 }
 
 // ---- drawing --------------------------------------------------------------
@@ -240,13 +260,15 @@ async function textOps(node: any): Promise<{ ops: Op[]; embolden: boolean } | nu
     if (align === 'right') x += node.getWidth() - line.width - padding * 2;
     if (align === 'center') x += (node.getWidth() - line.width - padding * 2) / 2;
 
+    const start = x;
     let previous = null as { font: Font; glyph: any } | null;
     for (const char of Array.from(line.text)) {
       const font = face.fonts.find((f) => f.charToGlyphIndex(char) > 0);
       if (!font) return null;
       const glyph = font.charToGlyph(char);
       const scale = size / font.unitsPerEm;
-      if (previous?.font === font) x += font.getKerningValue(previous.glyph, glyph) * scale;
+      // Spaced letters are drawn one by one on the canvas, without kerning.
+      if (!spacing && previous?.font === font) x += font.getKerningValue(previous.glyph, glyph) * scale;
 
       let at: Point = [0, 0];
       for (const c of glyph.getPath(x, baseline, size).commands as any[]) {
@@ -260,6 +282,8 @@ async function textOps(node: any): Promise<{ ops: Op[]; embolden: boolean } | nu
       x += (glyph.advanceWidth || 0) * scale + spacing;
       previous = { font, glyph };
     }
+    // A different cut of the font from the one on screen keeps the text a picture.
+    if (Math.abs(x - start - line.width) > Math.max(2, line.width * 0.02)) return null;
     baseline += lineHeight;
   }
   return { ops, embolden: face.embolden };
