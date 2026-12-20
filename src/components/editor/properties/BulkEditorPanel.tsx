@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import { useEditorStore } from '@/store/useEditorStore';
 import { exportCanvas } from '@/utils/exportUtils';
 import { parseCSVText, rowValue } from '@/utils/csvUtils';
+import { toPosterRows } from '@/utils/posterRows';
 import {
   Download,
   Plus,
@@ -58,6 +59,12 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
   const templateVars = getTemplateVariables();
 
   const [rows, setRows] = useState<Array<Record<string, string>>>([]);
+
+  // Result posters take one row per item: combine winner rows however they were loaded.
+  useEffect(() => {
+    const posterRows = toPosterRows(rows, bulkBaseLayers || layers);
+    if (posterRows !== rows) setRows(posterRows);
+  }, [rows, layers, bulkBaseLayers]);
   const [csvInput, setCsvInput] = useState('');
   const [mode, setMode] = useState<'table' | 'csv'>('table');
   const [format, setFormat] = useState<'png' | 'jpg' | 'pdf'>('png');

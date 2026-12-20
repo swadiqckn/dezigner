@@ -17,6 +17,7 @@ import { POSTER_TEMPLATES } from '@/constants/templates';
 import { getAlignedPosition, getAlignedPositionInBounds, getOffsetForAnchor, getVisualBounds } from '@/utils/transformUtils';
 import { loadGoogleFont } from '@/constants/fonts';
 import { rowValue } from '@/utils/csvUtils';
+import { toPosterRows } from '@/utils/posterRows';
 
 interface HistorySnapshot {
   layers: CanvasLayer[];
@@ -1267,7 +1268,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }));
     },
     setBulkRows: (rows) => {
-      set({ bulkRows: rows });
+      const { bulkBaseLayers, layers } = get();
+      set({ bulkRows: toPosterRows(rows, bulkBaseLayers || layers) });
     },
     enterBulkPreview: (index = 0) => {
       const { bulkRows, bulkBaseLayers, layers } = get();

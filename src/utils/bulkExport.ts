@@ -28,6 +28,8 @@ export async function exportRows(
 ): Promise<void> {
   const store = useEditorStore.getState();
   store.setBulkRows(rows);
+  // Result posters combine several rows into one, so count what was stored.
+  const count = useEditorStore.getState().bulkRows.length;
   store.enterBulkPreview(0);
 
   // Print sizes are already large; doubling them runs a phone out of memory.
@@ -37,7 +39,7 @@ export async function exportRows(
   // Fonts of the design are still being fetched on the first row.
   await wait(1500);
 
-  for (let index = 0; index < rows.length; index++) {
+  for (let index = 0; index < count; index++) {
     useEditorStore.getState().goToBulkIndex(index);
     const images = useEditorStore
       .getState()

@@ -5,6 +5,23 @@
  */
 export const FEZT_FIELD_GROUPS: { label: string; fields: [key: string, label: string][] }[] = [
   {
+    // One poster per item: the winner rows of an item are combined (utils/posterRows).
+    label: 'Result poster',
+    fields: [
+      ['result_number', 'Result number'],
+      ['category_name', 'Item category'],
+      ['item_name', 'Item'],
+      ...[1, 2, 3].flatMap((place): [string, string][] => {
+        const nth = ['1st', '2nd', '3rd'][place - 1];
+        return [
+          [`name_${place}`, `${nth} name`],
+          [`team_${place}`, `${nth} team`],
+          [`grade_${place}`, `${nth} grade`],
+        ];
+      }),
+    ],
+  },
+  {
     label: 'Participant',
     fields: [
       ['name', 'Name'],

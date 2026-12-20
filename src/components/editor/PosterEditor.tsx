@@ -176,7 +176,7 @@ export default function PosterEditor() {
               });
               post({ type: 'file', index, data });
             });
-            post({ type: 'done', count: rows.length });
+            post({ type: 'done', count: useEditorStore.getState().bulkRows.length });
           } catch (error) {
             post({ type: 'error', message: error instanceof Error ? error.message : 'Export failed.' });
           }

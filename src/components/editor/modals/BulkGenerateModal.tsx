@@ -5,6 +5,7 @@ import Konva from 'konva';
 import { useEditorStore } from '@/store/useEditorStore';
 import { exportCanvas } from '@/utils/exportUtils';
 import { parseCSVText, rowValue } from '@/utils/csvUtils';
+import { toPosterRows } from '@/utils/posterRows';
 import { 
   X, 
   Braces, 
@@ -62,6 +63,12 @@ export default function BulkGenerateModal({ stage }: BulkGenerateModalProps) {
   const templateVars = getTemplateVariables();
 
   const [rows, setRows] = useState<Array<Record<string, string>>>([]);
+
+  // Result posters take one row per item: combine winner rows however they were loaded.
+  useEffect(() => {
+    const posterRows = toPosterRows(rows, bulkBaseLayers || layers);
+    if (posterRows !== rows) setRows(posterRows);
+  }, [rows, layers, bulkBaseLayers]);
   const [jsonInput, setJsonInput] = useState('');
   const [csvInput, setCsvInput] = useState('');
   const [mode, setMode] = useState<'table' | 'json' | 'csv'>('table');
