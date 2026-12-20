@@ -13,7 +13,7 @@ const PLACE_VARIABLE = /^(name|team|grade|chest_number|marks|points)_\d+$/;
 export function toPosterRows(rows: Row[], layers: Layer[]): Row[] {
   if (!layers.some((l) => l.isTemplate && PLACE_VARIABLE.test(l.templateId || ''))) return rows;
 
-  // The app sends database column names; the CSV export uses readable headings.
+  // The app sends database column names; Fezt's CSV export and "Copy CSV" use readable headings.
   const read = (row: Row, ...columns: string[]) => {
     for (const column of columns) {
       const value = rowValue(row, column);
@@ -22,14 +22,14 @@ export function toPosterRows(rows: Row[], layers: Layer[]): Row[] {
     return '';
   };
   const placeOf = (row: Row) => parseInt(read(row, 'place', 'Rank'), 10);
-  if (!rows.some((row) => placeOf(row) > 0 && read(row, 'item_name') !== '')) return rows;
+  if (!rows.some((row) => placeOf(row) > 0 && read(row, 'item_name', 'Competition') !== '')) return rows;
 
   const items = new Map<string, Row[]>();
   for (const row of rows) {
     const key = JSON.stringify([
       read(row, 'result_number', 'Result #'),
       read(row, 'category_name', 'Category'),
-      read(row, 'item_name'),
+      read(row, 'item_name', 'Competition'),
     ]);
     items.set(key, [...(items.get(key) ?? []), row]);
   }
@@ -45,7 +45,7 @@ export function toPosterRows(rows: Row[], layers: Layer[]): Row[] {
       ),
       result_number: number && number.padStart(2, '0'),
       category_name: read(first, 'category_name', 'Category'),
-      item_name: read(first, 'item_name'),
+      item_name: read(first, 'item_name', 'Competition'),
       type: read(first, 'type'),
     };
     const last = Math.max(3, ...winners.map(placeOf).filter((place) => place > 0));
@@ -53,7 +53,7 @@ export function toPosterRows(rows: Row[], layers: Layer[]): Row[] {
       const tied = winners.filter((row) => placeOf(row) === place);
       const join = (...columns: string[]) =>
         tied.map((row) => read(row, ...columns)).filter(Boolean).join(' & ');
-      poster[`name_${place}`] = join('name');
+      poster[`name_${place}`] = join('name', 'Participant');
       poster[`team_${place}`] = [...new Set(tied.map((row) => read(row, 'team_name', 'Team')).filter(Boolean))].join(' & ');
       poster[`grade_${place}`] = join('grade');
       poster[`chest_number_${place}`] = join('chest_number');
