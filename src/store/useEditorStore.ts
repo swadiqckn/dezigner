@@ -706,7 +706,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setZoom: (zoomOrFn) => {
       set((state) => {
         const nextZoom = typeof zoomOrFn === 'function' ? zoomOrFn(state.zoom) : zoomOrFn;
-        return { zoom: Math.min(3, Math.max(0.1, nextZoom)) };
+        return { zoom: Math.min(3, Math.max(0.05, nextZoom)) };
       });
     },
 
@@ -731,11 +731,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     zoomIn: () => {
-      set((state) => ({ zoom: Math.min(3, Number((state.zoom + 0.05).toFixed(2))) }));
+      set((state) => ({ zoom: Math.min(3, Number((state.zoom + 0.01).toFixed(2))) }));
     },
 
     zoomOut: () => {
-      set((state) => ({ zoom: Math.max(0.05, Number((state.zoom - 0.05).toFixed(2))) }));
+      set((state) => ({ zoom: Math.max(0.05, Number((state.zoom - 0.01).toFixed(2))) }));
     },
 
     recordRecentColor: (hex) => {

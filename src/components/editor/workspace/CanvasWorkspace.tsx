@@ -104,8 +104,8 @@ export default function CanvasWorkspace({ onStageReady }: CanvasWorkspaceProps) 
   const handleWheel = (e: React.WheelEvent) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      const delta = e.deltaY > 0 ? -0.05 : 0.05;
-      setZoom((z) => Math.min(3, Math.max(0.1, Number((z + delta).toFixed(2)))));
+      const delta = e.deltaY > 0 ? -0.01 : 0.01;
+      setZoom((z) => Math.min(3, Math.max(0.05, Number((z + delta).toFixed(2)))));
     } else {
       // Pan with scroll
       setPan((p) => ({

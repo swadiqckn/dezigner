@@ -370,10 +370,10 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
         store.setShowRulers(!store.showRulers);
       } else if (cmdOrCtrl && (e.key === '=' || e.key === '+')) {
         e.preventDefault();
-        store.setZoom(Math.min(4, Number((store.zoom + 0.1).toFixed(2))));
+        store.setZoom(Math.min(3, Number((store.zoom + 0.01).toFixed(2))));
       } else if (cmdOrCtrl && e.key === '-') {
         e.preventDefault();
-        store.setZoom(Math.max(0.1, Number((store.zoom - 0.1).toFixed(2))));
+        store.setZoom(Math.max(0.05, Number((store.zoom - 0.01).toFixed(2))));
       } else if (cmdOrCtrl && e.key === '1') {
         e.preventDefault();
         store.setZoom(1);
