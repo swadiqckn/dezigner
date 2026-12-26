@@ -5,6 +5,7 @@ import Konva from 'konva';
 import EditorHeader from './EditorHeader';
 import EditorSidebar from './EditorSidebar';
 import CanvasWorkspace from './workspace/CanvasWorkspace';
+import VersionsStrip from './workspace/VersionsStrip';
 import PropertiesPanel from './properties/PropertiesPanel';
 import ExportModal from './modals/ExportModal';
 import PreviewModal from './modals/PreviewModal';
@@ -261,10 +262,11 @@ export default function PosterEditor() {
         const reply = (message: object) =>
           window.parent.postMessage({ requestId: data.requestId, ...message }, event.origin);
         try {
-          const { project, rows } = data.payload || {};
+          const { project, rows, version } = data.payload || {};
           if (!Array.isArray(project?.layers)) throw new Error('This design file cannot be read.');
           if (!Array.isArray(rows) || rows.length === 0) throw new Error('There are no rows to draw.');
           loadWorkFile(project);
+          if (Number.isInteger(version)) useEditorStore.getState().selectVersion(version);
           await new Promise((resolve) => setTimeout(resolve, 100));
           await exportRows(stageInstance, rows, 'png', async (blob, index) => {
             if (index === 0) reply({ type: 'POSTER_RENDERED', blob });
@@ -368,7 +370,10 @@ export default function PosterEditor() {
         <EditorSidebar />
 
         {/* Central Canvas Viewport */}
-        <CanvasWorkspace onStageReady={setStageInstance} />
+        <div className="relative flex flex-1 min-w-0 h-full flex-col">
+          <CanvasWorkspace onStageReady={setStageInstance} />
+          <VersionsStrip stage={stageInstance} />
+        </div>
 
         {/* Right Properties Panel (Desktop only) */}
         <div className="hidden md:flex h-full">

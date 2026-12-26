@@ -227,6 +227,24 @@ export interface CustomFontItem {
   format?: string;
 }
 
+/** The layer fields that differ between versions, such as colours and pictures. */
+export type LayerLook = Record<string, unknown>;
+
+/** One look of a design; the layers' places and texts are shared by all versions. */
+export interface DesignVersion {
+  id: string;
+  name: string;
+  background: CanvasBackground;
+  looks: Record<string, LayerLook>;
+}
+
+/** A version in a file: only what differs from the file's own layers and background. */
+export interface SavedVersion {
+  name: string;
+  background?: CanvasBackground;
+  looks: Record<string, LayerLook>;
+}
+
 export interface ProjectWorkFile {
   version: number;
   title: string;
@@ -236,6 +254,10 @@ export interface ProjectWorkFile {
   background: CanvasBackground;
   layers: CanvasLayer[];
   customFonts?: CustomFontItem[];
+  /** Present when the design has two or more versions; the first is the design itself. */
+  versions?: SavedVersion[];
+  /** Pictures used by the versions, referred to as "@image:<index>". */
+  versionImages?: string[];
   savedAt: string;
 }
 

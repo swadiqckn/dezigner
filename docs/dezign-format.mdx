@@ -19,6 +19,8 @@ A `.dezign` file stores a complete poster, certificate, or card project.
 | `background` | `CanvasBackground` | Yes | Canvas background configuration (solid, gradient, or image). |
 | `layers` | `CanvasLayer[]` | Yes | Ordered array of layers from bottom (`0`) to top (`length - 1`). |
 | `customFonts` | `CustomFontItem[]` | No | Optional embedded custom fonts (`{ name, family, dataUrl, format }`). |
+| `versions` | `SavedVersion[]` | No | Two or more looks of the design. The first entry is the design itself; each other entry holds a `name`, an optional `background`, and `looks`: the changed colour, picture and visibility fields by layer id (`null` removes a field). |
+| `versionImages` | `string[]` | No | Pictures used by `versions`, referred to as `"@image:<index>"`. |
 | `savedAt` | `string` | Yes | ISO-8601 timestamp string. |
 
 ## `CanvasBackground`

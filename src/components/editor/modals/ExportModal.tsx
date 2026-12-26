@@ -31,6 +31,8 @@ export default function ExportModal({ stage }: ExportModalProps) {
 
   if (!isExportModalOpen) return null;
 
+  // Fezt takes files up to 4 MB
+  const projectMb = format === 'project' ? new Blob([JSON.stringify(getWorkFile())]).size / (1024 * 1024) : 0;
   const targetWidth = width * scale;
   const targetHeight = height * scale;
 
@@ -39,7 +41,7 @@ export default function ExportModal({ stage }: ExportModalProps) {
       setIsExporting(true);
       try {
         const data = getWorkFile();
-        const json = JSON.stringify(data, null, 2);
+        const json = JSON.stringify(data);
         const blob = new Blob([json], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -159,6 +161,10 @@ export default function ExportModal({ stage }: ExportModalProps) {
               <h4 className="text-xs font-bold text-purple-900">Export Editable Project File (.dezign)</h4>
               <p className="text-[11px] text-purple-700/80 leading-relaxed">
                 Downloads a complete project file containing all editable layers, groups, template variables, canvas dimensions, background, and custom fonts. You can reopen it anytime using <strong>Open</strong>.
+              </p>
+              <p className={`text-[11px] font-semibold ${projectMb > 4 ? 'text-rose-600' : 'text-purple-900'}`}>
+                File size: {projectMb.toFixed(1)} MB
+                {projectMb > 4 && '. Fezt accepts up to 4 MB: use smaller pictures or fewer versions.'}
               </p>
             </div>
           ) : (

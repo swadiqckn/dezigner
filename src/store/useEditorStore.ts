@@ -12,11 +12,13 @@ import {
   ProjectWorkFile,
   TemplateLayerVariable,
   DesignComponentFile,
+  DesignVersion,
 } from '@/types/editor';
 import { POSTER_TEMPLATES } from '@/constants/templates';
 import { getAlignedPosition, getAlignedPositionInBounds, getOffsetForAnchor, getVisualBounds } from '@/utils/transformUtils';
 import { loadGoogleFont } from '@/constants/fonts';
 import { rowValue } from '@/utils/csvUtils';
+import { applyLooks, captureVersion, makeVersion, packVersions, unpackVersions } from '@/utils/versions';
 import { toPosterRows, tiedLayerValues } from '@/utils/posterRows';
 
 interface HistorySnapshot {
@@ -27,6 +29,8 @@ interface HistorySnapshot {
     background: CanvasBackground;
   };
   title: string;
+  versions: DesignVersion[];
+  activeVersion: number;
 }
 
 export type SidebarTab = 
@@ -49,6 +53,11 @@ interface EditorState {
   layers: CanvasLayer[];
   selectedLayerIds: string[];
   clipboard: CanvasLayer[];
+
+  // Versions: empty while the design has a single look. The active one is
+  // edited on the canvas and stored back when leaving it.
+  versions: DesignVersion[];
+  activeVersion: number;
 
   // Viewport
   zoom: number;
@@ -125,6 +134,13 @@ interface EditorState {
   // Layer ordering
   reorderLayer: (id: string, action: 'front' | 'back' | 'forward' | 'backward') => void;
   moveLayerToIndex: (id: string, newIndex: number) => void;
+
+  // Versions
+  addVersion: () => void;
+  selectVersion: (index: number) => void;
+  renameVersion: (index: number, name: string) => void;
+  moveVersion: (index: number, step: -1 | 1) => void;
+  deleteVersion: (index: number) => void;
 
   // Viewport navigation
   setZoom: (zoom: number | ((prev: number) => number)) => void;
@@ -275,6 +291,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background: JSON.parse(JSON.stringify(state.background)),
       },
       title: state.title,
+      versions: state.versions, // never changed in place, so no copy is needed
+      activeVersion: state.activeVersion,
     };
   };
 
@@ -296,6 +314,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
     layers: [],
     selectedLayerIds: [],
     clipboard: [],
+    versions: [],
+    activeVersion: 0,
 
     zoom: 0.5,
     pan: { x: 0, y: 0 },
@@ -962,6 +982,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         height: prev.canvas.height,
         background: prev.canvas.background,
         title: prev.title,
+        versions: prev.versions,
+        activeVersion: prev.activeVersion,
         selectedLayerIds: [],
       });
     },
@@ -981,6 +1003,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         height: next.canvas.height,
         background: next.canvas.background,
         title: next.title,
+        versions: next.versions,
+        activeVersion: next.activeVersion,
         selectedLayerIds: [],
       });
     },
@@ -997,6 +1021,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         height: template.canvas.height,
         background: JSON.parse(JSON.stringify(template.canvas.background)),
         layers: JSON.parse(JSON.stringify(template.layers)),
+        versions: [],
+        activeVersion: 0,
         selectedLayerIds: [template.layers[0]?.id || ""],
       });
       get().resetZoomPan();
@@ -1017,6 +1043,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         height: config.canvas?.height || 1350,
         background: bg,
         layers: JSON.parse(JSON.stringify(config.layers)),
+        versions: [],
+        activeVersion: 0,
         selectedLayerIds: config.layers[0]?.id ? [config.layers[0].id] : [],
         erpMeta: {
           tenantId: config.meta?.tenantId,
@@ -1036,6 +1064,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         height: DEFAULT_HEIGHT,
         background: { type: 'solid', color: '#FFFFFF' },
         layers: [],
+        versions: [],
+        activeVersion: 0,
         selectedLayerIds: [],
       });
     },
@@ -1049,6 +1079,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         presetName,
         background,
         layers: [],
+        versions: [],
+        activeVersion: 0,
         selectedLayerIds: [],
         bulkRows: [],
         bulkActiveIndex: null,
@@ -1056,6 +1088,73 @@ export const useEditorStore = create<EditorState>((set, get) => {
         bulkOverrides: {},
       });
       get().resetZoomPan();
+    },
+
+    addVersion: () => {
+      // The rows of a bulk preview are not part of the design
+      if (get().bulkActiveIndex !== null) get().exitBulkPreview();
+      pushSnapshot();
+      const { versions, activeVersion, layers, background } = get();
+      const list =
+        versions.length > 0
+          ? captureVersion(versions, activeVersion, layers, background)
+          : [makeVersion('Version 1', layers, background)];
+      const at = (versions.length > 0 ? activeVersion : 0) + 1;
+      const taken = new Set(list.map((v) => v.name));
+      let number = list.length + 1;
+      while (taken.has(`Version ${number}`)) number++;
+      list.splice(at, 0, makeVersion(`Version ${number}`, layers, background));
+      set({ versions: list, activeVersion: at });
+    },
+
+    selectVersion: (index) => {
+      const { versions, activeVersion, layers, background, bulkBaseLayers, bulkActiveIndex } = get();
+      if (index === activeVersion || !versions[index]) return;
+      const design = bulkBaseLayers || layers;
+      const list = captureVersion(versions, activeVersion, design, background);
+      const next = applyLooks(design, list[index].looks);
+      set({ versions: list, activeVersion: index, background: list[index].background });
+      if (bulkBaseLayers && bulkActiveIndex !== null) {
+        set({ bulkBaseLayers: next });
+        get().goToBulkIndex(bulkActiveIndex);
+      } else {
+        set({ layers: next });
+      }
+    },
+
+    renameVersion: (index, name) => {
+      const clean = name.trim();
+      const { versions } = get();
+      if (!clean || !versions[index] || versions[index].name === clean) return;
+      set({ versions: versions.map((v, i) => (i === index ? { ...v, name: clean } : v)) });
+    },
+
+    moveVersion: (index, step) => {
+      const { versions, activeVersion } = get();
+      const to = index + step;
+      if (!versions[index] || !versions[to]) return;
+      pushSnapshot();
+      const list = [...versions];
+      [list[index], list[to]] = [list[to], list[index]];
+      set({
+        versions: list,
+        activeVersion: activeVersion === index ? to : activeVersion === to ? index : activeVersion,
+      });
+    },
+
+    deleteVersion: (index) => {
+      if (!get().versions[index]) return;
+      if (get().bulkActiveIndex !== null) get().exitBulkPreview();
+      pushSnapshot();
+      if (index === get().activeVersion) get().selectVersion(index === 0 ? 1 : index - 1);
+      const { versions, activeVersion } = get();
+      const list = versions.filter((_, i) => i !== index);
+      // One look left is a plain design again
+      set(
+        list.length < 2
+          ? { versions: [], activeVersion: 0 }
+          : { versions: list, activeVersion: activeVersion > index ? activeVersion - 1 : activeVersion }
+      );
     },
 
     addCustomFont: (font) => {
@@ -1070,8 +1169,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
         width: state.width,
         height: state.height,
         presetName: state.presetName,
-        background: JSON.parse(JSON.stringify(state.background)),
-        layers: JSON.parse(JSON.stringify(state.layers)),
+        ...JSON.parse(
+          JSON.stringify(
+            state.versions.length > 1
+              ? packVersions(
+                  captureVersion(state.versions, state.activeVersion, state.layers, state.background),
+                  state.layers
+                )
+              : { background: state.background, layers: state.layers }
+          )
+        ),
         customFonts: JSON.parse(JSON.stringify(state.customFonts)),
         savedAt: new Date().toISOString(),
       };
@@ -1107,6 +1214,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
         presetName: file.presetName || 'Custom',
         background: file.background || { type: 'solid', color: '#FFFFFF' },
         layers: file.layers || [],
+        versions: unpackVersions(file),
+        activeVersion: 0,
+        // A preview of the design before this one must not come back
+        bulkActiveIndex: null,
+        bulkBaseLayers: null,
         customFonts: file.customFonts || [],
         selectedLayerIds: file.layers?.[0]?.id ? [file.layers[0].id] : [],
       });
