@@ -31,6 +31,39 @@ Every item in `layers[]` extends `BaseLayer`.
 | `selectable` | `boolean` | `true` | Set `false` to prevent canvas selection. |
 | `isTemplate` | `boolean` | `false` | Marks layer as a dynamic template variable. |
 | `templateId` | `string` | Optional | Variable key matched by CSV columns or `INJECT_TEMPLATE_VALUES` (e.g. `"student_name"`). |
+| `fillGradient` | `FillGradient` | Optional | Gradient fill for text, `"rect"`, `"circle"`, `"star"`, `"polygon"`, `"path"` and `"badge"` layers. A `fillPatternSrc` texture overrides it when both are set. See [Gradient fills](#gradient-fills). |
+
+### Gradient fills
+
+`fillGradient` has this shape:
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `type` | `"linear" \| "radial"` | Gradient type. Radial gradients start at the layer center. |
+| `angle` | `number` | Direction of a linear gradient in degrees (`0` to `360`). Ignored for radial gradients. |
+| `stops` | `Array<{ offset: number; color: string }>` | Color stops. `offset` runs from `0` to `1`. At least two stops are required. |
+
+```json
+{
+  "id": "banner-bg",
+  "name": "Banner Background",
+  "type": "rect",
+  "anchor": "top-left",
+  "x": 0,
+  "y": 0,
+  "width": 1080,
+  "height": 400,
+  "fill": "#7C3AED",
+  "fillGradient": {
+    "type": "linear",
+    "angle": 135,
+    "stops": [
+      { "offset": 0, "color": "#7C3AED" },
+      { "offset": 1, "color": "#EC4899" }
+    ]
+  }
+}
+```
 
 ---
 
