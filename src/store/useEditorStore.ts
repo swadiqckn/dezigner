@@ -17,7 +17,7 @@ import { POSTER_TEMPLATES } from '@/constants/templates';
 import { getAlignedPosition, getAlignedPositionInBounds, getOffsetForAnchor, getVisualBounds } from '@/utils/transformUtils';
 import { loadGoogleFont } from '@/constants/fonts';
 import { rowValue } from '@/utils/csvUtils';
-import { toPosterRows } from '@/utils/posterRows';
+import { toPosterRows, tiedLayerValues } from '@/utils/posterRows';
 
 interface HistorySnapshot {
   layers: CanvasLayer[];
@@ -1304,10 +1304,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (overrideLayers) {
         nextLayers = JSON.parse(JSON.stringify(overrideLayers));
       } else {
+        const tied = tiedLayerValues(rowData, base);
         nextLayers = (JSON.parse(JSON.stringify(base)) as CanvasLayer[]).map((l) => {
           if (!l.isTemplate) return l;
           const key = l.templateId || l.id;
-          const val = rowValue(rowData, key);
+          const val = tied.get(l.id) ?? rowValue(rowData, key);
           if (val === undefined) return l;
           if (l.type === 'text') return { ...l, text: val };
           // a row without a picture keeps the design's placeholder
