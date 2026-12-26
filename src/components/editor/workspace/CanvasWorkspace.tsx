@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import Konva from 'konva';
 import { useEditorStore } from '@/store/useEditorStore';
@@ -183,41 +183,61 @@ export default function CanvasWorkspace({ onStageReady }: CanvasWorkspaceProps) 
     setIsPanning(false);
   };
 
+  // Puts an image file on the canvas as a new layer, centred
+  const addImageFile = useCallback(
+    (file: File, name: string) => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const src = event.target?.result as string;
+        const img = new window.Image();
+        img.onload = () => {
+          const natW = img.naturalWidth || 450;
+          const natH = img.naturalHeight || 350;
+          const maxDim = Math.max(250, Math.min(width, height) * 0.45);
+          const scale = Math.min(maxDim / natW, maxDim / natH, 1);
+          const targetW = Math.max(40, Math.round(natW * scale));
+          const targetH = Math.max(40, Math.round(natH * scale));
+          addLayer({
+            type: 'image',
+            name,
+            src,
+            naturalWidth: natW,
+            naturalHeight: natH,
+            x: Math.round((width - targetW) / 2),
+            y: Math.round((height - targetH) / 2),
+            width: targetW,
+            height: targetH,
+            cornerRadius: 0,
+          });
+        };
+        img.src = src;
+      };
+      reader.readAsDataURL(file);
+    },
+    [width, height, addLayer]
+  );
+
+  // Ctrl+V: an image on the clipboard becomes a layer, otherwise the copied layers are pasted
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      const image = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
+      e.preventDefault();
+      if (image) addImageFile(image, 'Pasted image');
+      else useEditorStore.getState().paste();
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [addImageFile]);
+
   // Handle Drag-and-Drop Image onto Canvas
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     const files = e.dataTransfer.files;
     if (files && files.length > 0) {
       const file = files[0];
-      if (file.type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const src = event.target?.result as string;
-          const img = new window.Image();
-          img.onload = () => {
-            const natW = img.naturalWidth || 450;
-            const natH = img.naturalHeight || 350;
-            const maxDim = Math.max(250, Math.min(width, height) * 0.45);
-            const scale = Math.min(maxDim / natW, maxDim / natH, 1);
-            const targetW = Math.max(40, Math.round(natW * scale));
-            const targetH = Math.max(40, Math.round(natH * scale));
-            addLayer({
-              type: 'image',
-              name: file.name.replace(/\.[^/.]+$/, ''),
-              src,
-              naturalWidth: natW,
-              naturalHeight: natH,
-              x: Math.round((width - targetW) / 2),
-              y: Math.round((height - targetH) / 2),
-              width: targetW,
-              height: targetH,
-              cornerRadius: 0,
-            });
-          };
-          img.src = src;
-        };
-        reader.readAsDataURL(file);
-      }
+      if (file.type.startsWith('image/')) addImageFile(file, file.name.replace(/\.[^/.]+$/, ''));
     }
   };
 

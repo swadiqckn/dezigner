@@ -314,8 +314,7 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
         e.preventDefault();
         pasteStyle();
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'v') {
-        e.preventDefault();
-        paste();
+        // left to the browser: its paste event carries the clipboard (see CanvasWorkspace)
       } else if (cmdOrCtrl && e.altKey && e.key.toLowerCase() === 'm') {
         e.preventDefault();
         const selected = layers.filter((l) => selectedLayerIds.includes(l.id));

@@ -836,6 +836,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
       };
       selected.forEach(collectWithChildren);
       set({ clipboard: JSON.parse(JSON.stringify(Array.from(toCopy.values()))) });
+      // Replace any image on the system clipboard, so the next paste gives these layers
+      navigator.clipboard?.writeText('Dezigner layers').catch(() => {});
     },
 
     paste: () => {
