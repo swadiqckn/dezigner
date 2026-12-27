@@ -66,6 +66,25 @@ export function withAlpha(color: string, percent: number): string {
   return `${base}${alpha.toString(16).padStart(2, '0')}`.toUpperCase();
 }
 
+/** Turns the hue of "#RRGGBB" or "#RRGGBBAA"; saturation, lightness and opacity stay. Greys do not change. */
+export function turnHue(color: string, degrees: number): string {
+  if (!/^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/.test(color)) return color;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const chroma = max - min;
+  if (chroma === 0) return color;
+  const sixth = max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+  const hue = (((sixth * 60 + degrees) % 360) + 360) % 360;
+  // With saturation and lightness fixed, the largest and smallest channel stay the same.
+  const channel = (offset: number) => {
+    const k = (offset + hue / 60) % 6;
+    return max - chroma * Math.max(0, Math.min(1, k, 4 - k));
+  };
+  const hex = [5, 3, 1].map((n) => Math.round(channel(n) * 255).toString(16).padStart(2, '0')).join('');
+  return `#${hex}${color.slice(7)}`.toUpperCase();
+}
+
 function isValidHex(color?: string): boolean {
   if (!color || typeof color !== 'string') return false;
   return /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(color.trim());

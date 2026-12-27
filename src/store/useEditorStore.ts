@@ -23,6 +23,7 @@ import { getAlignedPosition, getAlignedPositionInBounds, getOffsetForAnchor, get
 import { loadGoogleFont } from '@/constants/fonts';
 import { rowValue } from '@/utils/csvUtils';
 import { applyLooks, captureVersion, makeVersion, packVersions, unpackVersions } from '@/utils/versions';
+import { turnHue } from '@/utils/colorUtils';
 import { adopt, countColors, recolor, relink } from '@/utils/colorVariables';
 import { followColor } from '@/utils/imageAdjust';
 import { toPosterRows, tiedLayerValues } from '@/utils/posterRows';
@@ -126,6 +127,8 @@ interface EditorState {
   saveColorSet: (name: string) => void;
   applyColorSet: (id: string) => void;
   removeColorSet: (id: string) => void;
+  /** Turns the hue of every variable by the same number of degrees. */
+  turnVariableHues: (degrees: number) => void;
   
   // Layer CRUD
   addLayer: (layer: NewLayerInput) => string;
@@ -484,6 +487,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     removeColorSet: (id) => {
       pushSnapshot();
       set((state) => ({ colorSets: state.colorSets.filter((s) => s.id !== id) }));
+    },
+
+    turnVariableHues: (degrees) => {
+      pushSnapshot();
+      get().colorVariables.forEach((v) => changeValue(v.id, turnHue(v.value, degrees)));
     },
 
     addLayer: (newLayerData) => {
