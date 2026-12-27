@@ -1,6 +1,6 @@
 import type { ImageAdjustments } from '@/types/editor';
 
-export const ADJUSTMENT_DEFAULTS: Required<ImageAdjustments> = {
+export const ADJUSTMENT_DEFAULTS: Required<Omit<ImageAdjustments, 'follow'>> = {
   hue: 0,
   saturation: 0,
   lightness: 0,
@@ -11,7 +11,19 @@ export const ADJUSTMENT_DEFAULTS: Required<ImageAdjustments> = {
 };
 
 export const isAdjusted = (a?: ImageAdjustments) =>
-  !!a && Object.entries(ADJUSTMENT_DEFAULTS).some(([k, v]) => (a[k as keyof ImageAdjustments] ?? v) !== v);
+  !!a && Object.entries(ADJUSTMENT_DEFAULTS).some(([k, v]) => (a[k as keyof typeof ADJUSTMENT_DEFAULTS] ?? v) !== v);
+
+/** The colour matrix that turns every hue by so many degrees about the grey axis. */
+function hueTurn(degrees: number) {
+  const rad = (degrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return [
+    0.213 + cos * 0.787 - sin * 0.213, 0.715 - cos * 0.715 - sin * 0.715, 0.072 - cos * 0.072 + sin * 0.928,
+    0.213 - cos * 0.213 + sin * 0.143, 0.715 + cos * 0.285 + sin * 0.14, 0.072 - cos * 0.072 - sin * 0.283,
+    0.213 - cos * 0.213 - sin * 0.787, 0.715 - cos * 0.715 + sin * 0.715, 0.072 + cos * 0.928 + sin * 0.072,
+  ];
+}
 
 /** Changes RGBA pixels in place: levels, contrast, hue and saturation, then lightness. */
 export function adjustPixels(data: Uint8ClampedArray, adjustments: ImageAdjustments) {
@@ -26,14 +38,7 @@ export function adjustPixels(data: Uint8ClampedArray, adjustments: ImageAdjustme
   }
 
   // Hue turns the colour about the grey axis; saturation pulls it from or towards grey.
-  const rad = (hue * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const turn = [
-    0.213 + cos * 0.787 - sin * 0.213, 0.715 - cos * 0.715 - sin * 0.715, 0.072 - cos * 0.072 + sin * 0.928,
-    0.213 - cos * 0.213 + sin * 0.143, 0.715 + cos * 0.285 + sin * 0.14, 0.072 - cos * 0.072 - sin * 0.283,
-    0.213 - cos * 0.213 - sin * 0.787, 0.715 - cos * 0.715 + sin * 0.715, 0.072 + cos * 0.928 + sin * 0.072,
-  ];
+  const turn = hueTurn(hue);
   const s = 1 + saturation / 100;
   const mix = Math.abs(lightness) / 100;
   const target = lightness > 0 ? 255 : 0;
@@ -79,4 +84,94 @@ export function adjustImage(img: HTMLImageElement, adjustments?: ImageAdjustment
   }
   // Drawing code asks a picture for its natural size.
   return Object.assign(canvas, { naturalWidth: width, naturalHeight: height }) as unknown as HTMLImageElement;
+}
+
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** The hue, saturation and lightness that turn the colour `from` into (or nearest to) `to`. */
+export function matchColor(from: string, to: string) {
+  const [r0, g0, b0] = channels(from);
+  const goal = channels(to);
+  let best = { hue: 0, saturation: 0, lightness: 0 };
+  let bestCost = Infinity;
+
+  // The same sums as adjustPixels, for one colour: this runs while a picker is dragged.
+  const search = (centre: typeof best, spread: typeof best, step: number) => {
+    for (let hue = centre.hue - spread.hue; hue <= centre.hue + spread.hue; hue += step) {
+      if (Math.abs(hue) > 180) continue;
+      const t = hueTurn(hue);
+      const turned = [0, 3, 6].map((i) => t[i] * r0 + t[i + 1] * g0 + t[i + 2] * b0);
+      const grey = 0.213 * turned[0] + 0.715 * turned[1] + 0.072 * turned[2];
+      for (let sat = centre.saturation - spread.saturation; sat <= centre.saturation + spread.saturation; sat += step) {
+        if (Math.abs(sat) > 100) continue;
+        const s = 1 + sat / 100;
+        for (let light = centre.lightness - spread.lightness; light <= centre.lightness + spread.lightness; light += step) {
+          if (Math.abs(light) > 100) continue;
+          const mix = Math.abs(light) / 100;
+          const target = light > 0 ? 255 : 0;
+          // The small first term prefers the gentlest of equally close answers.
+          let cost = (Math.abs(sat) + 2 * Math.abs(light)) / 100;
+          for (let c = 0; c < 3; c++) {
+            const value = grey + (turned[c] - grey) * s;
+            cost += (Math.max(0, Math.min(255, value + (target - value) * mix)) - goal[c]) ** 2;
+          }
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = { hue, saturation: sat, lightness: light };
+          }
+        }
+      }
+    }
+  };
+
+  search({ hue: 0, saturation: 0, lightness: 0 }, { hue: 180, saturation: 100, lightness: 80 }, 10);
+  search(best, { hue: 9, saturation: 9, lightness: 9 }, 1);
+  return best;
+}
+
+/** Applies a variable's new colour to a layer or version look whose picture follows it. */
+export function followColor<T extends object>(target: T, id: string, color: string): T {
+  const { adjustments } = target as { adjustments?: ImageAdjustments };
+  if (adjustments?.follow?.id !== id) return target;
+  return { ...target, adjustments: { ...adjustments, ...matchColor(adjustments.follow.base, color) } };
+}
+
+/** The picture's most prominent colour, leaving aside whites, greys and blacks where it can. */
+export async function mainColor(src: string): Promise<string | null> {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = src;
+  try {
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0, 64, 64);
+    const { data } = ctx.getImageData(0, 0, 64, 64);
+    const bins = Array.from({ length: 24 }, () => [0, 0, 0, 0]); // r, g, b, weight
+    const all = [0, 0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b, alpha] = data.subarray(i, i + 4);
+      if (alpha < 128) continue;
+      const max = Math.max(r, g, b);
+      const chroma = max - Math.min(r, g, b);
+      const add = (bin: number[], weight: number) => {
+        bin[0] += r * weight;
+        bin[1] += g * weight;
+        bin[2] += b * weight;
+        bin[3] += weight;
+      };
+      add(all, 1);
+      if (chroma < 40) continue;
+      const sixth = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+      add(bins[Math.floor(sixth * 4) % 24], chroma);
+    }
+    const top = bins.reduce((a, b) => (b[3] > a[3] ? b : a));
+    const [r, g, b, weight] = top[3] > 0 ? top : all;
+    if (!weight) return null;
+    const hex = (n: number) => Math.round(n / weight).toString(16).padStart(2, '0');
+    return `#${hex(r)}${hex(g)}${hex(b)}`.toUpperCase();
+  } catch {
+    return null; // unreadable pixels
+  }
 }

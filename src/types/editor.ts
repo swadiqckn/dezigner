@@ -109,6 +109,8 @@ export interface ImageAdjustments {
   black?: number; // levels: input darkest, 0 to 254
   white?: number; // levels: input lightest, 1 to 255
   gamma?: number; // levels: midtones, 1 is unchanged
+  /** Hue, saturation and lightness come from a colour variable: `base` (the picture's main colour) is turned into it. */
+  follow?: { id: string; base: string };
 }
 
 export interface ImageLayer extends BaseLayer {
@@ -240,10 +242,10 @@ export interface CustomFontItem {
   format?: string;
 }
 
-/** The layer fields that differ between versions, such as colours and pictures. */
+/** The layer fields that belong to a version: its values and styles. */
 export type LayerLook = Record<string, unknown>;
 
-/** One look of a design; the layers' places and texts are shared by all versions. */
+/** One version of a design; which layers there are and where they sit is shared by all. */
 export interface DesignVersion {
   id: string;
   name: string;
