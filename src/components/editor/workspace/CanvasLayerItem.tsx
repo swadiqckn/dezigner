@@ -18,6 +18,7 @@ import {
 import Konva from 'konva';
 import { CanvasLayer, TextLayer, ImageLayer, ShapeLayer, IconLayer, PathLayer, BadgeLayer, GroupLayer } from '@/types/editor';
 import { getOffsetForAnchor, getLayerDimensions } from '@/utils/transformUtils';
+import { adjustImage } from '@/utils/imageAdjust';
 import { visibleCrop } from '@/utils/imageRegion';
 import { loadGoogleFont } from '@/constants/fonts';
 import { resolveFontAwesomeIcon, fontAwesomeIconToSvgMarkup } from '@/utils/fontAwesomeIcons';
@@ -1203,7 +1204,13 @@ const RenderImageLayer = React.forwardRef<
     onDragEnd?: (e: Konva.KonvaEventObject<DragEvent>) => void;
   }
 >(({ layer, allLayers, isDraggable, onSelect, onTransformEnd, onDragMove, onDragEnd }, ref) => {
-  const [imageObj, setImageObj] = useState<HTMLImageElement | null>(null);
+  const [rawImage, setImageObj] = useState<HTMLImageElement | null>(null);
+  // What is drawn: the loaded picture with the layer's adjustments applied.
+  const adjustmentsKey = JSON.stringify(layer.adjustments ?? null);
+  const imageObj = React.useMemo(
+    () => rawImage && adjustImage(rawImage, JSON.parse(adjustmentsKey) ?? undefined),
+    [rawImage, adjustmentsKey]
+  );
   const [maskImageObj, setMaskImageObj] = useState<HTMLImageElement | null>(null);
   const [maskedCanvas, setMaskedCanvas] = useState<HTMLCanvasElement | null>(null);
 

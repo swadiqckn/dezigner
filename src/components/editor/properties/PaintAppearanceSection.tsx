@@ -5,6 +5,7 @@ import { CanvasLayer, TextLayer, ShapeLayer, ImageLayer, IconLayer, PathLayer, B
 import { useEditorStore } from '@/store/useEditorStore';
 import { useGenerativeStore } from '@/modules/generative-background/store/useGenerativeStore';
 import ColorPickerSection from './ColorPickerSection';
+import ImageAdjustmentsSection from './ImageAdjustmentsSection';
 import ImageSelectModal from '../modals/ImageSelectModal';
 import GradientOpacity, { checkerboard } from './GradientOpacity';
 import { getAlphaPercent, stripAlpha, withAlpha } from '@/utils/colorUtils';
@@ -372,6 +373,7 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
         )}
       </div>
 
+      {layer.type === 'image' && layer.editable !== false && <ImageAdjustmentsSection layer={layer as ImageLayer} />}
       {canSelectArea && (
         <button
           type="button"

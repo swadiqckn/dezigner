@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Circle, Copy, Lasso, Scissors, Square, X } from 'lucide-react';
 import { ImageLayer } from '@/types/editor';
 import { useEditorStore } from '@/store/useEditorStore';
+import { adjustImage } from '@/utils/imageAdjust';
 import {
   ImageSelection,
   extractRegion,
@@ -57,7 +58,9 @@ export default function ImageSelectModal({ layer, onClose }: ImageSelectModalPro
     const crop = visibleCrop(layer, img.naturalWidth, img.naturalHeight);
     canvas.width = Math.round(ratio >= 1 ? 1400 : 1400 * ratio);
     canvas.height = Math.round(ratio >= 1 ? 1400 / ratio : 1400);
-    canvas.getContext('2d')?.drawImage(img, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+    // Shown as on the poster; the pieces themselves carry the adjustments along.
+    const shown = adjustImage(img, layer.adjustments);
+    canvas.getContext('2d')?.drawImage(shown, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
   }, [img, layer, ratio]);
 
   const bounds = selection && selectionBounds(selection);

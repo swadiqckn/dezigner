@@ -38,6 +38,7 @@ export interface BaseLayer {
   opacity?: number; // 0 to 1
   blendMode?: GlobalCompositeOperation;
   backdropBlur?: number; // Frosted-glass background blur in px (0 to 40)
+  colorLinks?: ColorLinks;
   fillPatternSrc?: string; // Optional SVG/image data URL used as pattern fill for shapes, paths, icons, and text
   fillPatternProcedural?: boolean; // When true, tiles seamlessly ('repeat') with fillPatternScale
   fillPatternScale?: number; // Scale multiplier for procedural/tiled textures (default 1)
@@ -99,7 +100,19 @@ export interface TextLayer extends BaseLayer {
   wordStyles?: Record<number, TextWordStyle>; // per-word styling keyed by non-whitespace word index
 }
 
+/** Non-destructive picture corrections; a missing value means "unchanged". */
+export interface ImageAdjustments {
+  hue?: number; // -180 to 180 degrees
+  saturation?: number; // -100 to 100
+  lightness?: number; // -100 to 100
+  contrast?: number; // -100 to 100
+  black?: number; // levels: input darkest, 0 to 254
+  white?: number; // levels: input lightest, 1 to 255
+  gamma?: number; // levels: midtones, 1 is unchanged
+}
+
 export interface ImageLayer extends BaseLayer {
+  adjustments?: ImageAdjustments;
   type: 'image';
   src: string;
   naturalWidth?: number;
@@ -258,6 +271,8 @@ export interface ProjectWorkFile {
   versions?: SavedVersion[];
   /** Pictures used by the versions, referred to as "@image:<index>". */
   versionImages?: string[];
+  colorVariables?: ColorVariable[];
+  colorSets?: ColorSet[];
   savedAt: string;
 }
 
@@ -278,7 +293,25 @@ export interface CanvasDimensions {
   description?: string;
 }
 
+/** Where a layer or background follows colour variables: field path -> variable id. */
+export type ColorLinks = Record<string, string>;
+
+/** A named colour, used in many places and changed in one. */
+export interface ColorVariable {
+  id: string;
+  name: string;
+  value: string;
+}
+
+/** Saved values for the variables, kept in the design: variable id -> colour. */
+export interface ColorSet {
+  id: string;
+  name: string;
+  values: Record<string, string>;
+}
+
 export interface CanvasBackground {
+  colorLinks?: ColorLinks;
   type: 'solid' | 'gradient' | 'image';
   color: string;
   gradient?: {

@@ -138,6 +138,8 @@ export function extractRegion(layer: ImageLayer, img: HTMLImageElement, selectio
     anchor: 'center',
     opacity: layer.opacity,
     blendMode: layer.blendMode,
+    // The piece is cut from the unadjusted picture, so it needs the same corrections.
+    adjustments: layer.adjustments && { ...layer.adjustments },
   };
 
   if (!cut) return { added };

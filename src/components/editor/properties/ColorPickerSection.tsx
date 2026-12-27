@@ -69,7 +69,7 @@ export default function ColorPickerSection({
   defaultValue,
   onReset,
 }: ColorPickerSectionProps) {
-  const { layers, background, recentColors, recordRecentColor } = useEditorStore();
+  const { layers, background, recentColors, recordRecentColor, colorVariables } = useEditorStore();
   const usedInPoster = useMemo(() => getUsedColors(layers, background), [layers, background]);
 
   const currentColor = (value || '#000000').toUpperCase();
@@ -266,6 +266,26 @@ export default function ColorPickerSection({
           className="w-full text-xs font-mono font-bold text-slate-800 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-purple-500 focus:bg-white uppercase"
         />
       </div>
+
+      {colorVariables.length > 0 && (
+        <div className="flex items-center gap-1 flex-wrap">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1">Variables</span>
+          {colorVariables.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => handleSwatchSelect(v.value)}
+              title={`${v.name} ${v.value}`}
+              className={`flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full border text-[10px] font-semibold text-slate-700 ${
+                currentColor === v.value ? 'border-purple-500 bg-purple-50' : 'border-slate-200 bg-white'
+              }`}
+            >
+              <span className="w-3.5 h-3.5 rounded-full border border-slate-300" style={{ backgroundColor: v.value }} />
+              <span className="max-w-[72px] truncate">{v.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Merged Single Swatches Row (no headings, max 20: 3 latest + 6 standard + 11 old) */}
       <div className="flex items-center gap-1.5 flex-wrap">

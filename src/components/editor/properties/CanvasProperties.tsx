@@ -3,6 +3,7 @@
 import React from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
 import { CANVAS_PRESETS } from '@/constants/canvasPresets';
+import ColorVariablesSection from './ColorVariablesSection';
 import ColorPickerSection from './ColorPickerSection';
 import { Layout, Wand2 } from 'lucide-react';
 
@@ -88,6 +89,8 @@ export default function CanvasProperties() {
           onChange={(color) => setCanvasBackground({ type: 'solid', color })}
         />
       </div>
+
+      <ColorVariablesSection />
     </div>
   );
 }

@@ -6,6 +6,8 @@ import type { CanvasBackground, CanvasLayer, DesignVersion, LayerLook, ProjectWo
  * a version; every other field is shared by all of them.
  */
 const LOOK_KEYS = [
+  'colorLinks',
+  'adjustments',
   'visible',
   'opacity',
   'blendMode',
