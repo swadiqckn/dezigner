@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import {
   ColorSet,
   ColorVariable, 
-  ImageLayer, 
+  ImageLayer,
+  ImageAdjustments,
   CanvasLayer, 
   CanvasBackground, 
   CanvasDimensions, 
@@ -23,6 +24,7 @@ import { loadGoogleFont } from '@/constants/fonts';
 import { rowValue } from '@/utils/csvUtils';
 import { applyLooks, captureVersion, makeVersion, packVersions, unpackVersions } from '@/utils/versions';
 import { adopt, countColors, recolor, relink } from '@/utils/colorVariables';
+import { followColor } from '@/utils/imageAdjust';
 import { toPosterRows, tiedLayerValues } from '@/utils/posterRows';
 
 interface HistorySnapshot {
@@ -344,7 +346,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
   const changeValue = (id: string, value: string) => {
     const old = get().colorVariables.find((v) => v.id === id)?.value;
     if (!old || old === value) return;
-    mapColorTargets((target) => recolor(target, id, old, value));
+    mapColorTargets((target) => followColor(recolor(target, id, old, value), id, value));
     set((state) => ({ colorVariables: state.colorVariables.map((v) => (v.id === id ? { ...v, value } : v)) }));
   };
 
@@ -444,11 +446,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     removeColorVariable: (id) => {
       pushSnapshot();
-      mapColorTargets((target) =>
-        target.colorLinks
-          ? { ...target, colorLinks: Object.fromEntries(Object.entries(target.colorLinks).filter(([, v]) => v !== id)) }
-          : target
-      );
+      mapColorTargets((target) => {
+        let next = target;
+        const { adjustments } = target as { adjustments?: ImageAdjustments };
+        // The picture keeps its present look
+        if (adjustments?.follow?.id === id) next = { ...next, adjustments: { ...adjustments, follow: undefined } };
+        return next.colorLinks
+          ? { ...next, colorLinks: Object.fromEntries(Object.entries(next.colorLinks).filter(([, v]) => v !== id)) }
+          : next;
+      });
       set((state) => ({ colorVariables: state.colorVariables.filter((v) => v.id !== id) }));
     },
 

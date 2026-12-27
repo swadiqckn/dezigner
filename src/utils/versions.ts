@@ -1,46 +1,43 @@
 import type { CanvasBackground, CanvasLayer, DesignVersion, LayerLook, ProjectWorkFile, SavedVersion } from '@/types/editor';
 
 /**
- * A design may hold several versions: the same layers in the same places, with
- * another background and other looks. These are the layer fields that belong to
- * a version; every other field is shared by all of them.
+ * A design may hold several versions of the same layers in the same places. Each
+ * version has its own background and its own values and styles: texts, pictures,
+ * fonts, colours and so on. Only the fields below, which say what layers there
+ * are and where they sit, are shared by all of them.
  */
-const LOOK_KEYS = [
-  'colorLinks',
-  'adjustments',
-  'visible',
-  'opacity',
-  'blendMode',
-  'backdropBlur',
-  'fillPatternSrc',
-  'fillPatternProcedural',
-  'fillPatternScale',
-  'fillGradient',
-  'fill',
-  'stroke',
-  'strokeWidth',
-  'dash',
-  'color',
-  'backgroundColor',
-  'textColor',
-  'wordStyles',
-  'shadowColor',
-  'shadowBlur',
-  'shadowOffsetX',
-  'shadowOffsetY',
-  'shadowOpacity',
-  'src',
-  'naturalWidth',
-  'naturalHeight',
-  'crop',
-];
+const SHARED_KEYS = new Set([
+  'id',
+  'name',
+  'x',
+  'y',
+  'width',
+  'height',
+  'rotation',
+  'scaleX',
+  'scaleY',
+  'anchor',
+  'zIndex',
+  'groupId',
+  'layerIds',
+  'originX',
+  'originY',
+  'clippedToId',
+  'locked',
+  'deletable',
+  'editable',
+  'selectable',
+  'isTemplate',
+  'templateId',
+  'templateType',
+]);
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 function lookOf(layer: CanvasLayer): LayerLook {
   const source = layer as unknown as LayerLook;
   const look: LayerLook = {};
-  for (const key of LOOK_KEYS) if (source[key] !== undefined) look[key] = source[key];
+  for (const key of Object.keys(source)) if (!SHARED_KEYS.has(key) && source[key] !== undefined) look[key] = source[key];
   return look;
 }
 
@@ -52,7 +49,7 @@ export function applyLooks(layers: CanvasLayer[], looks: Record<string, LayerLoo
     const look = looks[layer.id];
     if (!look) return layer;
     const next = { ...layer } as unknown as LayerLook;
-    for (const key of LOOK_KEYS) delete next[key];
+    for (const key of Object.keys(next)) if (!SHARED_KEYS.has(key)) delete next[key];
     return { ...next, ...look } as unknown as CanvasLayer;
   });
 }
@@ -106,7 +103,9 @@ export function packVersions(
       if (!to) continue;
       const changed: LayerLook = {};
       // null marks a field this version does not have
-      for (const key of LOOK_KEYS) if (!same(from[key], to[key])) changed[key] = to[key] ?? null;
+      for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
+        if (!same(from[key], to[key])) changed[key] = to[key] ?? null;
+      }
       if (Object.keys(changed).length > 0) looks[id] = changed;
     }
     return { name: v.name, ...(same(v.background, first.background) ? {} : { background: v.background }), looks };

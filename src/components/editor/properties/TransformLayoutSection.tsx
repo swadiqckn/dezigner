@@ -21,6 +21,7 @@ import {
   ArrowDown,
   Link2,
   Unlink2,
+  Upload,
 } from 'lucide-react';
 
 interface TransformLayoutSectionProps {
@@ -191,6 +192,39 @@ export default function TransformLayoutSection({ layer, onChange }: TransformLay
             onChange={(updates) => onChange(updates as Partial<CanvasLayer>)}
           />
         </div>
+      )}
+
+      {/* The picture itself; each version can have its own */}
+      {layer.type === 'image' && (
+        <label
+          className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-purple-200 bg-purple-50 text-purple-700 ${
+            layer.editable === false ? 'opacity-50' : 'cursor-pointer hover:bg-purple-100'
+          }`}
+        >
+          <Upload className="w-3.5 h-3.5" />
+          Replace image
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            disabled={layer.editable === false}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              const reader = new FileReader();
+              // The old picture's crop and size do not apply to the new one
+              reader.onload = () =>
+                onChange({
+                  src: reader.result as string,
+                  crop: undefined,
+                  naturalWidth: undefined,
+                  naturalHeight: undefined,
+                } as Partial<ImageLayer>);
+              reader.readAsDataURL(file);
+            }}
+          />
+        </label>
       )}
 
       {/* 2b. Image Crop & Vector Clipping */}
