@@ -64,11 +64,20 @@ export async function exportCanvas(
 
     // Generate high resolution data URL using pixelRatio
     const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
+    // JPG has no transparency: put white under a see-through background, or it turns black.
+    let matte: Konva.Rect | undefined;
+    const bgLayer = bgNode?.getParent();
+    if (format === "jpg" && bgNode && bgLayer) {
+      matte = new Konva.Rect({ ...bgNode.getClientRect({ relativeTo: bgLayer as Konva.Container }), fill: "#FFFFFF" });
+      bgLayer.add(matte);
+      matte.moveToBottom();
+    }
     const dataUrl = stage.toDataURL({
       pixelRatio: scale,
       mimeType,
       quality: format === "jpg" ? quality : undefined,
     });
+    matte?.destroy();
 
     if (deliver) {
       await deliver(await (await fetch(dataUrl)).blob());
