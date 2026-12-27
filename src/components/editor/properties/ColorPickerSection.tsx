@@ -3,7 +3,8 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
 import { STANDARD_NEUTRALS, getUsedColors } from '@/utils/colorUtils';
-import { Check, Pipette, RotateCcw } from 'lucide-react';
+import { Check, Pipette, Plus, RotateCcw, Settings2 } from 'lucide-react';
+import ColorVariablesSection from './ColorVariablesSection';
 
 interface ColorPickerSectionProps {
   label: string;
@@ -12,6 +13,8 @@ interface ColorPickerSectionProps {
   allowTransparent?: boolean;
   defaultValue?: string;
   onReset?: () => void;
+  /** Off where the variable settings are already shown beside the picker. */
+  manageVariables?: boolean;
 }
 
 function hsvToHex(h: number, s: number, v: number): string {
@@ -68,8 +71,11 @@ export default function ColorPickerSection({
   allowTransparent = false,
   defaultValue,
   onReset,
+  manageVariables = true,
 }: ColorPickerSectionProps) {
-  const { layers, background, recentColors, recordRecentColor, colorVariables } = useEditorStore();
+  const [managing, setManaging] = useState(false);
+  const { layers, background, recentColors, recordRecentColor, colorVariables, addColorVariable } =
+    useEditorStore();
   const usedInPoster = useMemo(() => getUsedColors(layers, background), [layers, background]);
 
   const currentColor = (value || '#000000').toUpperCase();
@@ -81,6 +87,9 @@ export default function ColorPickerSection({
   const panelCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDraggingPanelRef = useRef(false);
   const hasEyeDropper = typeof window !== 'undefined' && 'EyeDropper' in window;
+
+  const canSave =
+    /^#[0-9A-F]{6}/.test(currentColor) && !colorVariables.some((v) => v.value.slice(0, 7) === currentColor.slice(0, 7));
 
   // Sync external `value` -> HEX input + HSV dot
   useEffect(() => {
@@ -267,25 +276,46 @@ export default function ColorPickerSection({
         />
       </div>
 
-      {colorVariables.length > 0 && (
-        <div className="flex items-center gap-1 flex-wrap">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1">Variables</span>
-          {colorVariables.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => handleSwatchSelect(v.value)}
-              title={`${v.name} ${v.value}`}
-              className={`flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full border text-[10px] font-semibold text-slate-700 ${
-                currentColor === v.value ? 'border-purple-500 bg-purple-50' : 'border-slate-200 bg-white'
-              }`}
-            >
-              <span className="w-3.5 h-3.5 rounded-full border border-slate-300" style={{ backgroundColor: v.value }} />
-              <span className="max-w-[72px] truncate">{v.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex items-center gap-1 flex-wrap">
+        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1">Variables</span>
+        {colorVariables.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => handleSwatchSelect(v.value)}
+            title={`${v.name} ${v.value}`}
+            className={`flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full border text-[10px] font-semibold text-slate-700 ${
+              currentColor === v.value ? 'border-purple-500 bg-purple-50' : 'border-slate-200 bg-white'
+            }`}
+          >
+            <span className="w-3.5 h-3.5 rounded-full border border-slate-300" style={{ backgroundColor: v.value }} />
+            <span className="max-w-[72px] truncate">{v.name}</span>
+          </button>
+        ))}
+        {canSave && (
+          <button
+            type="button"
+            onClick={() => addColorVariable(currentColor)}
+            title="Make this color a variable; places already using it follow it"
+            className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-dashed border-purple-300 text-[10px] font-bold text-purple-600 hover:bg-purple-50"
+          >
+            <Plus className="w-3 h-3" />
+            Save this color
+          </button>
+        )}
+        {manageVariables && (
+          <button
+            type="button"
+            onClick={() => setManaging((open) => !open)}
+            aria-expanded={managing}
+            className="ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold text-purple-600 hover:bg-purple-50"
+          >
+            <Settings2 className="w-3 h-3" />
+            {managing ? 'Done' : 'Edit'}
+          </button>
+        )}
+      </div>
+      {manageVariables && managing && <ColorVariablesSection />}
 
       {/* Merged Single Swatches Row (no headings, max 20: 3 latest + 6 standard + 11 old) */}
       <div className="flex items-center gap-1.5 flex-wrap">
