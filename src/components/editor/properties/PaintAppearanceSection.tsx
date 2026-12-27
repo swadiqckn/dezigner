@@ -5,9 +5,10 @@ import { CanvasLayer, TextLayer, ShapeLayer, ImageLayer, IconLayer, PathLayer, B
 import { useEditorStore } from '@/store/useEditorStore';
 import { useGenerativeStore } from '@/modules/generative-background/store/useGenerativeStore';
 import ColorPickerSection from './ColorPickerSection';
+import ImageSelectModal from '../modals/ImageSelectModal';
 import GradientOpacity, { checkerboard } from './GradientOpacity';
 import { getAlphaPercent, stripAlpha, withAlpha } from '@/utils/colorUtils';
-import { ChevronDown, RotateCcw, Wand2, X } from 'lucide-react';
+import { ChevronDown, Crop, RotateCcw, Wand2, X } from 'lucide-react';
 
 interface PaintAppearanceSectionProps {
   layer: CanvasLayer;
@@ -179,7 +180,14 @@ function BlendModeSelect({
 }
 
 export default function PaintAppearanceSection({ layer, onChange }: PaintAppearanceSectionProps) {
-  const { background, setIsGenerativeStudioOpen } = useEditorStore();
+  const { background, setIsGenerativeStudioOpen, layers } = useEditorStore();
+  const [selectingAreaOf, setSelectingAreaOf] = React.useState<string | null>(null);
+  // Pieces cannot be taken from a picture that is grouped or protected.
+  const canSelectArea =
+    layer.type === 'image' &&
+    !layer.locked &&
+    layer.editable !== false &&
+    !layers.some((l) => l.type === 'group' && l.layerIds?.includes(layer.id));
   const createdBackgrounds = useGenerativeStore((s) => s.createdBackgrounds);
 
   const [fillTab, setFillTab] = React.useState<'solid' | 'gradient' | 'texture'>(() => {
@@ -363,6 +371,20 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
           </div>
         )}
       </div>
+
+      {canSelectArea && (
+        <button
+          type="button"
+          onClick={() => setSelectingAreaOf(layer.id)}
+          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200"
+        >
+          <Crop className="w-3.5 h-3.5" />
+          Select area (copy or cut)
+        </button>
+      )}
+      {canSelectArea && selectingAreaOf === layer.id && (
+        <ImageSelectModal layer={layer as ImageLayer} onClose={() => setSelectingAreaOf(null)} />
+      )}
 
       {/* 2. Fill Method Tabs: Solid | Gradient | Texture */}
       {hasFill && (
