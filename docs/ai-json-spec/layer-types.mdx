@@ -22,6 +22,7 @@ Every item in `layers[]` extends `BaseLayer`.
 | `blendMode` | `GlobalCompositeOperation` | `"source-over"` | Canvas blend mode (`"multiply"`, `"screen"`, `"overlay"`, etc.). |
 | `backdropBlur` | `number` | `0` | Frosted-glass background blur in px (`0`–`40`) for `rect` and `circle` layers. |
 | `fillPatternSrc` | `string` | Optional | Image/SVG URL or data URI used as texture fill. |
+| `fillGradient` | `object` | Optional | `{ type: "linear" \| "radial", angle, stops: [{ offset, color }] }`. A stop `color` may be `#RRGGBBAA` for transparency (`#7C3AED00` is fully clear). |
 | `fillPatternProcedural` | `boolean` | `false` | Enables seamless 2×2 mirrored tiling (`repeat`). |
 | `fillPatternScale` | `number` | `1` | Scale multiplier (`0.1`–`3.0`) for seamless tiled textures. |
 | `visible` | `boolean` | `true` | Layer visibility. |

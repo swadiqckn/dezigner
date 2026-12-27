@@ -6,6 +6,8 @@ import { useEditorStore } from '@/store/useEditorStore';
 import { useGenerativeStore } from '@/modules/generative-background/store/useGenerativeStore';
 import ColorPickerSection from './ColorPickerSection';
 import ImageSelectModal from '../modals/ImageSelectModal';
+import GradientOpacity, { checkerboard } from './GradientOpacity';
+import { getAlphaPercent, stripAlpha, withAlpha } from '@/utils/colorUtils';
 import { ChevronDown, Crop, RotateCcw, Wand2, X } from 'lucide-react';
 
 interface PaintAppearanceSectionProps {
@@ -236,6 +238,12 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
     ],
   };
 
+  const setStopColor = (idx: number, color: string) => {
+    const nextStops = [...activeGradient.stops];
+    nextStops[idx] = { offset: idx, color };
+    onChange({ fillPatternSrc: undefined, fillGradient: { ...activeGradient, stops: nextStops } });
+  };
+
   const isProcedural = Boolean(layer.fillPatternProcedural);
   const patternScale = layer.fillPatternScale ?? 0.5;
 
@@ -454,24 +462,37 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
                     <div key={idx} className="bg-white border border-slate-200 rounded-lg p-1.5 flex items-center gap-1.5">
                       <input
                         type="color"
-                        value={stop.color}
-                        onChange={(e) => {
-                          const nextStops = [...activeGradient.stops];
-                          nextStops[idx] = { offset: idx, color: e.target.value.toUpperCase() };
-                          onChange({
-                            fillPatternSrc: undefined,
-                            fillGradient: { ...activeGradient, stops: nextStops },
-                          });
-                        }}
+                        value={stripAlpha(stop.color)}
+                        onChange={(e) =>
+                          setStopColor(idx, withAlpha(e.target.value.toUpperCase(), getAlphaPercent(stop.color)))
+                        }
                         className="w-6 h-6 rounded border border-slate-200 cursor-pointer p-0 bg-transparent shrink-0"
                       />
                       <span className="text-[10px] font-mono font-bold text-slate-700 truncate">
-                        {stop.color}
+                        {stripAlpha(stop.color)}
                       </span>
                     </div>
                   );
                 })}
               </div>
+
+              {/* Opacity per colour */}
+              <div className="grid grid-cols-2 gap-2">
+                {[0, 1].map((idx) => (
+                  <GradientOpacity
+                    key={idx}
+                    label={idx === 0 ? 'Start opacity' : 'End opacity'}
+                    color={(activeGradient.stops[idx] || { color: '#7C3AED' }).color}
+                    onChange={(color) => setStopColor(idx, color)}
+                  />
+                ))}
+              </div>
+              <div
+                className="h-5 w-full rounded-lg border border-slate-300"
+                style={checkerboard(
+                  `linear-gradient(to right, ${activeGradient.stops.map((s) => s.color).join(', ')})`
+                )}
+              />
 
               {/* Angle Slider for Linear */}
               {activeGradient.type === 'linear' && (

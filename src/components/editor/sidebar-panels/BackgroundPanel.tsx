@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
 import { useGenerativeStore, CreatedBackgroundItem } from '@/modules/generative-background/store/useGenerativeStore';
 import ColorPickerSection from '../properties/ColorPickerSection';
+import GradientOpacity, { checkerboard } from '../properties/GradientOpacity';
+import { getAlphaPercent, stripAlpha, withAlpha } from '@/utils/colorUtils';
 import { Palette, Sparkles, ArrowRightLeft, Compass, Wand2, Pencil, Trash2 } from 'lucide-react';
 
 export default function BackgroundPanel() {
@@ -31,7 +33,7 @@ export default function BackgroundPanel() {
     setColor2(c2);
     setCanvasBackground({
       type: 'gradient',
-      color: c1,
+      color: stripAlpha(c1),
       gradient: {
         type: 'linear',
         angle: newAngle,
@@ -205,9 +207,7 @@ export default function BackgroundPanel() {
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
             <div
               className="w-full h-10 rounded-lg border border-slate-300/80 shadow-inner flex items-center justify-center"
-              style={{
-                background: `linear-gradient(${angle}deg, ${color1} 0%, ${color2} 100%)`,
-              }}
+              style={checkerboard(`linear-gradient(${angle}deg, ${color1} 0%, ${color2} 100%)`)}
             >
               <span className="bg-black/40 text-white text-[10px] font-mono px-2 py-0.5 rounded">
                 {angle}° Gradient
@@ -268,16 +268,26 @@ export default function BackgroundPanel() {
             <div className="p-2 bg-white rounded-lg border border-slate-200">
               <ColorPickerSection
                 label="Stop 1"
-                value={color1}
-                onChange={(c) => applyGradient(angle, c, color2)}
+                value={stripAlpha(color1)}
+                onChange={(c) => applyGradient(angle, withAlpha(c, getAlphaPercent(color1)), color2)}
+              />
+              <GradientOpacity
+                label="Opacity"
+                color={color1}
+                onChange={(next) => applyGradient(angle, next, color2)}
               />
             </div>
 
             <div className="p-2 bg-white rounded-lg border border-slate-200">
               <ColorPickerSection
                 label="Stop 2"
-                value={color2}
-                onChange={(c) => applyGradient(angle, color1, c)}
+                value={stripAlpha(color2)}
+                onChange={(c) => applyGradient(angle, color1, withAlpha(c, getAlphaPercent(color2)))}
+              />
+              <GradientOpacity
+                label="Opacity"
+                color={color2}
+                onChange={(next) => applyGradient(angle, color1, next)}
               />
             </div>
           </div>
