@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { 
+import {
+  ColorSet,
+  ColorVariable, 
   CanvasLayer, 
   CanvasBackground, 
   CanvasDimensions, 
@@ -19,6 +21,7 @@ import { getAlignedPosition, getAlignedPositionInBounds, getOffsetForAnchor, get
 import { loadGoogleFont } from '@/constants/fonts';
 import { rowValue } from '@/utils/csvUtils';
 import { applyLooks, captureVersion, makeVersion, packVersions, unpackVersions } from '@/utils/versions';
+import { adopt, countColors, recolor, relink } from '@/utils/colorVariables';
 import { toPosterRows, tiedLayerValues } from '@/utils/posterRows';
 
 interface HistorySnapshot {
@@ -31,6 +34,8 @@ interface HistorySnapshot {
   title: string;
   versions: DesignVersion[];
   activeVersion: number;
+  colorVariables: ColorVariable[];
+  colorSets: ColorSet[];
 }
 
 export type SidebarTab = 
@@ -106,6 +111,18 @@ interface EditorState {
   setTitle: (title: string) => void;
   setCanvasSize: (width: number, height: number, presetName?: string) => void;
   setCanvasBackground: (bg: CanvasBackground) => void;
+
+  // Colour variables (see utils/colorVariables)
+  colorVariables: ColorVariable[];
+  colorSets: ColorSet[];
+  addColorVariable: (value: string) => void;
+  /** Makes variables of the colours used more than once; returns how many. */
+  createVariablesFromDesign: () => number;
+  updateColorVariable: (id: string, changes: { name?: string; value?: string }, pushToHistory?: boolean) => void;
+  removeColorVariable: (id: string) => void;
+  saveColorSet: (name: string) => void;
+  applyColorSet: (id: string) => void;
+  removeColorSet: (id: string) => void;
   
   // Layer CRUD
   addLayer: (layer: NewLayerInput) => string;
@@ -292,6 +309,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
       },
       title: state.title,
       versions: state.versions, // never changed in place, so no copy is needed
+      colorVariables: state.colorVariables,
+      colorSets: state.colorSets,
       activeVersion: state.activeVersion,
     };
   };
@@ -302,6 +321,36 @@ export const useEditorStore = create<EditorState>((set, get) => {
       undoStack: [...state.undoStack.slice(-MAX_HISTORY), snapshot],
       redoStack: [],
     }));
+  };
+
+  const makeId = (kind: string) => `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  /** Runs a change over every coloured thing in the design: all layers, backgrounds and versions. */
+  const mapColorTargets = (change: <T extends { colorLinks?: Record<string, string> }>(target: T) => T) =>
+    set((state) => ({
+      layers: state.layers.map(change),
+      background: change(state.background),
+      bulkBaseLayers: state.bulkBaseLayers && state.bulkBaseLayers.map(change),
+      versions: state.versions.map((v) => ({
+        ...v,
+        background: change(v.background),
+        looks: Object.fromEntries(Object.entries(v.looks).map(([key, look]) => [key, change(look)])),
+      })),
+    }));
+
+  const changeValue = (id: string, value: string) => {
+    const old = get().colorVariables.find((v) => v.id === id)?.value;
+    if (!old || old === value) return;
+    mapColorTargets((target) => recolor(target, id, old, value));
+    set((state) => ({ colorVariables: state.colorVariables.map((v) => (v.id === id ? { ...v, value } : v)) }));
+  };
+
+  const addVariable = (value: string) => {
+    let number = get().colorVariables.length + 1;
+    while (get().colorVariables.some((v) => v.name === `Color ${number}`)) number++;
+    const variable = { id: makeId('color'), name: `Color ${number}`, value: value.toUpperCase() };
+    set((state) => ({ colorVariables: [...state.colorVariables, variable] }));
+    mapColorTargets((target) => adopt(target, variable));
   };
 
   return {
@@ -316,6 +365,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
     clipboard: [],
     versions: [],
     activeVersion: 0,
+    colorVariables: [],
+    colorSets: [],
 
     zoom: 0.5,
     pan: { x: 0, y: 0 },
@@ -361,7 +412,69 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     setCanvasBackground: (background) => {
       pushSnapshot();
-      set({ background });
+      set((state) => ({ background: relink(background, ['color', 'gradient'], state.colorVariables) }));
+    },
+
+    addColorVariable: (value) => {
+      pushSnapshot();
+      addVariable(value);
+    },
+
+    createVariablesFromDesign: () => {
+      const { layers, background, colorVariables } = get();
+      const taken = new Set(colorVariables.map((v) => v.value.slice(0, 7)));
+      const repeated = countColors([...layers, background])
+        .filter((c) => c.count > 1 && !taken.has(c.color))
+        .slice(0, 8);
+      if (repeated.length > 0) pushSnapshot();
+      repeated.forEach((c) => addVariable(c.color));
+      return repeated.length;
+    },
+
+    updateColorVariable: (id, { name, value }, pushToHistory = false) => {
+      if (pushToHistory) pushSnapshot();
+      if (name !== undefined) {
+        set((state) => ({ colorVariables: state.colorVariables.map((v) => (v.id === id ? { ...v, name } : v)) }));
+      }
+      if (value !== undefined) changeValue(id, value);
+    },
+
+    removeColorVariable: (id) => {
+      pushSnapshot();
+      mapColorTargets((target) =>
+        target.colorLinks
+          ? { ...target, colorLinks: Object.fromEntries(Object.entries(target.colorLinks).filter(([, v]) => v !== id)) }
+          : target
+      );
+      set((state) => ({ colorVariables: state.colorVariables.filter((v) => v.id !== id) }));
+    },
+
+    saveColorSet: (name) => {
+      pushSnapshot();
+      set((state) => ({
+        colorSets: [
+          ...state.colorSets,
+          {
+            id: makeId('set'),
+            name: name.trim() || `Set ${state.colorSets.length + 1}`,
+            values: Object.fromEntries(state.colorVariables.map((v) => [v.id, v.value])),
+          },
+        ],
+      }));
+    },
+
+    applyColorSet: (id) => {
+      const chosen = get().colorSets.find((s) => s.id === id);
+      if (!chosen) return;
+      pushSnapshot();
+      get().colorVariables.forEach((v) => {
+        if (chosen.values[v.id]) changeValue(v.id, chosen.values[v.id]);
+      });
+    },
+
+    removeColorSet: (id) => {
+      pushSnapshot();
+      set((state) => ({ colorSets: state.colorSets.filter((s) => s.id !== id) }));
     },
 
     addLayer: (newLayerData) => {
@@ -390,7 +503,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
     updateLayer: (id, updates, pushToHistory = false) => {
       if (pushToHistory) pushSnapshot();
       set((state) => ({
-        layers: state.layers.map((l) => (l.id === id ? ({ ...l, ...updates } as CanvasLayer) : l)),
+        layers: state.layers.map((l) =>
+          l.id === id ? relink({ ...l, ...updates } as CanvasLayer, Object.keys(updates), state.colorVariables) : l
+        ),
       }));
     },
 
@@ -401,7 +516,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
         return {
           layers: state.layers.map((l) => {
             const updates = updateMap.get(l.id);
-            return updates ? ({ ...l, ...updates } as CanvasLayer) : l;
+            return updates
+              ? relink({ ...l, ...updates } as CanvasLayer, Object.keys(updates), state.colorVariables)
+              : l;
           }),
         };
       });
@@ -983,6 +1100,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background: prev.canvas.background,
         title: prev.title,
         versions: prev.versions,
+        colorVariables: prev.colorVariables,
+        colorSets: prev.colorSets,
         activeVersion: prev.activeVersion,
         selectedLayerIds: [],
       });
@@ -1004,6 +1123,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background: next.canvas.background,
         title: next.title,
         versions: next.versions,
+        colorVariables: next.colorVariables,
+        colorSets: next.colorSets,
         activeVersion: next.activeVersion,
         selectedLayerIds: [],
       });
@@ -1022,6 +1143,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background: JSON.parse(JSON.stringify(template.canvas.background)),
         layers: JSON.parse(JSON.stringify(template.layers)),
         versions: [],
+        colorVariables: [],
+        colorSets: [],
         activeVersion: 0,
         selectedLayerIds: [template.layers[0]?.id || ""],
       });
@@ -1044,6 +1167,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background: bg,
         layers: JSON.parse(JSON.stringify(config.layers)),
         versions: [],
+        colorVariables: [],
+        colorSets: [],
         activeVersion: 0,
         selectedLayerIds: config.layers[0]?.id ? [config.layers[0].id] : [],
         erpMeta: {
@@ -1065,6 +1190,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background: { type: 'solid', color: '#FFFFFF' },
         layers: [],
         versions: [],
+        colorVariables: [],
+        colorSets: [],
         activeVersion: 0,
         selectedLayerIds: [],
       });
@@ -1080,6 +1207,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background,
         layers: [],
         versions: [],
+        colorVariables: [],
+        colorSets: [],
         activeVersion: 0,
         selectedLayerIds: [],
         bulkRows: [],
@@ -1180,6 +1309,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
           )
         ),
         customFonts: JSON.parse(JSON.stringify(state.customFonts)),
+        ...(state.colorVariables.length > 0 && {
+          colorVariables: state.colorVariables,
+          colorSets: state.colorSets,
+        }),
         savedAt: new Date().toISOString(),
       };
     },
@@ -1215,6 +1348,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         background: file.background || { type: 'solid', color: '#FFFFFF' },
         layers: file.layers || [],
         versions: unpackVersions(file),
+        colorVariables: file.colorVariables || [],
+        colorSets: file.colorSets || [],
         activeVersion: 0,
         // A preview of the design before this one must not come back
         bulkActiveIndex: null,

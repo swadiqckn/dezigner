@@ -5,6 +5,7 @@ import { CanvasLayer, TextLayer, ShapeLayer, ImageLayer, IconLayer, PathLayer, B
 import { useEditorStore } from '@/store/useEditorStore';
 import { useGenerativeStore } from '@/modules/generative-background/store/useGenerativeStore';
 import ColorPickerSection from './ColorPickerSection';
+import ImageAdjustmentsSection from './ImageAdjustmentsSection';
 import { ChevronDown, RotateCcw, Wand2, X } from 'lucide-react';
 
 interface PaintAppearanceSectionProps {
@@ -355,6 +356,8 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
           </div>
         )}
       </div>
+
+      {layer.type === 'image' && layer.editable !== false && <ImageAdjustmentsSection layer={layer as ImageLayer} />}
 
       {/* 2. Fill Method Tabs: Solid | Gradient | Texture */}
       {hasFill && (
