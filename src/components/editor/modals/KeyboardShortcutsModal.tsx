@@ -43,6 +43,7 @@ export default function KeyboardShortcutsModal() {
     { key: 'Ctrl + R / ⌘R', desc: 'Toggle canvas rulers' },
     { key: 'Ctrl + + / - / 1', desc: 'Zoom in / zoom out / 100%' },
     { key: 'Ctrl + 0 / ⌘0', desc: 'Fit poster to screen' },
+    { key: 'R / O / L', desc: 'Draw a rectangle / circle / line' },
     { key: '?', desc: 'Show this list' },
     { key: 'Ctrl + A / Esc', desc: 'Select all / Deselect all' },
     { key: 'Delete / Backspace', desc: 'Delete selected layer (if not protected)' },

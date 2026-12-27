@@ -377,7 +377,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
 
       // --- NON-TEXT: bake scale into width/height ---
       const newW = Math.max(10, Math.round(node.width() * scaleX));
-      const newH = Math.max(10, Math.round(node.height() * scaleY));
+      const newH = Math.max(layer.type === 'line' ? 1 : 10, Math.round(node.height() * scaleY));
 
       // Circle, Star, and RegularPolygon position Konva's (x, y) at their center, while store (x, y) is top-left
       const isCenterShape =
@@ -664,7 +664,7 @@ export const CanvasLayerItem = React.forwardRef<Konva.Node, CanvasLayerItemProps
             name={layer.id}
             x={layer.x}
             y={layer.y}
-            points={shape.points || [0, 0, layer.width, layer.height || 4]}
+            points={shape.points || [0, 0, layer.width, layer.height === 1 ? 0 : layer.height || 4]}
             stroke={shape.stroke || shape.fill || '#333333'}
             strokeWidth={shape.strokeWidth || 4}
             dash={shape.dash}
@@ -1794,7 +1794,11 @@ const RenderIconLayer = React.forwardRef<
     const faDef = resolveFontAwesomeIcon(layer.iconName);
 
     let markup = '';
-    if (faDef) {
+    if (layer.iconName?.startsWith('iconify:') && layer.svgString?.trimStart().startsWith('<svg')) {
+      // A whole downloaded SVG. One-colour icons take the layer's colour; the others keep their own.
+      const color = layer.fill && layer.fill !== 'transparent' && layer.fill !== 'none' ? layer.fill : strokeColor;
+      markup = layer.svgString.replace(/currentColor/g, color);
+    } else if (faDef) {
       const faFill =
         layer.fill && layer.fill !== 'transparent' && layer.fill !== 'none'
           ? layer.fill

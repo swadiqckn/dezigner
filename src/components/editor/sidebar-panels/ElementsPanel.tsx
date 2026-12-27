@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useEditorStore } from '@/store/useEditorStore';
-import { SHAPE_PRESETS } from '@/constants/elements';
+import { SHAPE_PRESETS, type ShapePreset } from '@/constants/elements';
 import { FA_ICON_CATALOG, FaCategory } from '@/utils/fontAwesomeIcons';
 import * as Icons from 'lucide-react';
 import { Search, Loader2 } from 'lucide-react';
@@ -10,8 +10,39 @@ import { Search, Loader2 } from 'lucide-react';
 const ICON_PAGE_SIZE = 60;
 const FA_CATEGORIES: ('all' | FaCategory)[] = ['all', 'solid', 'regular', 'brands'];
 
+const VARIANT_ICONS: Record<string, React.ElementType> = {
+  triangle: Icons.Triangle,
+  diamond: Icons.Diamond,
+  pentagon: Icons.Pentagon,
+  hexagon: Icons.Hexagon,
+  octagon: Icons.Octagon,
+  arrow: Icons.ArrowRight,
+  heart: Icons.Heart,
+  cross: Icons.Plus,
+};
+const SHAPE_ICONS: Record<string, React.ElementType> = {
+  'rect-rounded': Icons.Squircle,
+  'pill-button': Icons.RectangleHorizontal,
+  'border-frame': Icons.RectangleVertical,
+  'star-burst': Icons.Sparkle,
+  rect: Icons.Square,
+  circle: Icons.Circle,
+  star: Icons.Star,
+  line: Icons.Slash,
+  badge: Icons.Award,
+};
+
+function ShapeIcon({ shape }: { shape: ShapePreset }) {
+  const Icon = VARIANT_ICONS[shape.shapeVariant || ''] || SHAPE_ICONS[shape.id] || SHAPE_ICONS[shape.type];
+  return <Icon className="w-5 h-5" strokeWidth={1.75} />;
+}
+
 export default function ElementsPanel() {
-  const { addLayer, width, height } = useEditorStore();
+  const { addLayer, width, height, drawTool, setDrawTool, drawColor, setDrawColor, setIsMobileDrawerOpen } = useEditorStore();
+  const pickTool = (id: string) => {
+    setDrawTool(drawTool === id ? null : id);
+    setIsMobileDrawerOpen(false); // the poster has to be in reach
+  };
   const [searchTerm, setSearchTerm] = useState('');
   const [iconCategory, setIconCategory] = useState<'all' | FaCategory>('all');
   const [iconSource, setIconSource] = useState<'local' | 'iconify'>('local');
@@ -111,85 +142,40 @@ export default function ElementsPanel() {
           Design Elements
         </h3>
         <p className="text-[11px] text-slate-500">
-          Add geometric shapes, frames, dividers, and {FA_ICON_CATALOG.length}+ FontAwesome icons.
+          Draw shapes, or add one of {FA_ICON_CATALOG.length}+ FontAwesome icons.
         </p>
       </div>
 
       {/* Shapes Section */}
       <div>
-        <h4 className="text-xs font-semibold text-slate-700 mb-2.5">Geometric Shapes</h4>
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-semibold text-slate-700">Shape tools</h4>
+          <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer">
+            Color
+            <input
+              type="color"
+              value={drawColor}
+              onChange={(e) => setDrawColor(e.target.value.toUpperCase())}
+              className="w-7 h-7 p-0.5 rounded-lg border border-slate-200 bg-white cursor-pointer"
+            />
+          </label>
+        </div>
+        <p className="text-[11px] text-slate-500 mt-1 mb-2.5">Pick a tool, then drag on the poster to draw.</p>
         <div className="grid grid-cols-3 gap-2">
           {SHAPE_PRESETS.map((shape) => (
             <button
               key={shape.id}
-              onClick={() => {
-                addLayer({
-                  type: shape.type,
-                  name: shape.name,
-                  fill: shape.fill,
-                  stroke: shape.stroke,
-                  strokeWidth: shape.strokeWidth,
-                  cornerRadius: shape.cornerRadius,
-                  sides: shape.sides,
-                  shapeVariant: shape.shapeVariant,
-                  numPoints: shape.id === 'star-burst' ? 12 : undefined,
-                  x: Math.round((width - shape.width) / 2),
-                  y: Math.round((height - shape.height) / 2),
-                  width: shape.width,
-                  height: shape.height,
-                } as any);
-              }}
-              className="p-2.5 bg-slate-50 hover:bg-purple-50 border border-slate-200 hover:border-purple-300 rounded-xl flex flex-col items-center justify-center gap-1.5 group transition-all"
+              type="button"
+              onClick={() => pickTool(shape.id)}
+              aria-pressed={drawTool === shape.id}
+              className={`p-2.5 border rounded-xl flex flex-col items-center justify-center gap-1.5 group transition-colors ${
+                drawTool === shape.id
+                  ? 'bg-purple-100 border-purple-500 text-purple-700'
+                  : 'bg-slate-50 hover:bg-purple-50 border-slate-200 hover:border-purple-300 text-slate-700'
+              }`}
             >
-              <div className="w-9 h-9 flex items-center justify-center">
-                {shape.type === 'rect' && (
-                  <div
-                    className="w-7 h-7 border"
-                    style={{
-                      backgroundColor: shape.fill !== 'transparent' ? shape.fill : undefined,
-                      borderColor: shape.stroke || '#7C3AED',
-                      borderRadius: shape.cornerRadius ? `${Math.min(14, shape.cornerRadius / 3)}px` : '0px',
-                    }}
-                  />
-                )}
-                {shape.type === 'circle' && (
-                  <div className="w-7 h-7 rounded-full" style={{ backgroundColor: shape.fill }} />
-                )}
-                {shape.type === 'star' && (
-                  <Icons.Star className="w-7 h-7 fill-amber-500 text-amber-500" />
-                )}
-                {shape.type === 'line' && (
-                  <div className="w-7 h-1 bg-slate-400 rounded-full" />
-                )}
-                {shape.type === 'badge' && (
-                  <Icons.Award className="w-7 h-7 text-amber-600" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'triangle' && (
-                  <Icons.Triangle className="w-7 h-7 fill-amber-500 text-amber-500" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'diamond' && (
-                  <Icons.Diamond className="w-7 h-7 fill-cyan-500 text-cyan-500" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'pentagon' && (
-                  <Icons.Pentagon className="w-7 h-7 fill-emerald-500 text-emerald-500" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'hexagon' && (
-                  <Icons.Hexagon className="w-7 h-7 fill-blue-500 text-blue-500" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'octagon' && (
-                  <Icons.Octagon className="w-7 h-7 fill-violet-500 text-violet-500" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'arrow' && (
-                  <Icons.ArrowRight className="w-7 h-7 text-slate-900" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'heart' && (
-                  <Icons.Heart className="w-7 h-7 fill-rose-600 text-rose-600" />
-                )}
-                {shape.type === 'polygon' && shape.shapeVariant === 'cross' && (
-                  <Icons.Plus className="w-7 h-7 text-teal-500 stroke-[3]" />
-                )}
-              </div>
-              <span className="text-[10px] font-medium text-slate-600 group-hover:text-purple-700 text-center truncate w-full">
+              <ShapeIcon shape={shape} />
+              <span className="text-[10px] font-medium text-center truncate w-full">
                 {shape.name}
               </span>
             </button>

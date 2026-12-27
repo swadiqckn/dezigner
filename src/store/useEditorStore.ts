@@ -79,6 +79,12 @@ interface EditorState {
   showRulers: boolean;
   showGuides: boolean;
 
+  // Shape tool: the id of the preset being drawn (see constants/elements), or null
+  drawTool: string | null;
+  drawColor: string;
+  setDrawTool: (id: string | null) => void;
+  setDrawColor: (color: string) => void;
+
   // Active UI tab & modals
   activeTab: SidebarTab;
   isMobileDrawerOpen: boolean;
@@ -367,6 +373,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     height: DEFAULT_HEIGHT,
     background: { type: 'solid', color: '#FFFFFF' },
     presetName: "Instagram Portrait",
+
+    drawTool: null,
+    drawColor: '#39216C',
+    setDrawTool: (drawTool) => set({ drawTool }),
+    setDrawColor: (drawColor) => set({ drawColor }),
 
     layers: [],
     selectedLayerIds: [],

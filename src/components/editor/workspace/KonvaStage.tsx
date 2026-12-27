@@ -1,16 +1,24 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Stage, Layer, Rect, Transformer, Line, Circle, Image as KonvaImage } from 'react-konva';
+import { Stage, Layer, Group, Rect, Transformer, Line, Circle, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
 import { useEditorStore } from '@/store/useEditorStore';
 import { CanvasLayerItem } from './CanvasLayerItem';
 import { CanvasLayer, TextLayer, GroupLayer } from '@/types/editor';
 import { getVisualBounds } from '@/utils/transformUtils';
+import { SHAPE_PRESETS } from '@/constants/elements';
+import { shapeAtPoint, shapeFromDrag } from '@/utils/drawShape';
 
 interface KonvaStageProps {
   onStageReady?: (stage: Konva.Stage | null) => void;
+  /** The hand tool is held: a shape tool must not draw */
+  panning?: boolean;
 }
+
+const nothing = () => {};
+
+const DRAW_KEYS: Record<string, string> = { r: 'rect-flat', o: 'circle-flat', l: 'divider-line' };
 
 interface AlignmentLine {
   orientation: 'vertical' | 'horizontal';
@@ -69,7 +77,7 @@ function BackgroundImageNode({
   );
 }
 
-export default function KonvaStage({ onStageReady }: KonvaStageProps) {
+export default function KonvaStage({ onStageReady, panning }: KonvaStageProps) {
   const stageRef = useRef<Konva.Stage | null>(null);
   const layerRef = useRef<Konva.Layer | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
@@ -103,7 +111,51 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
     undo,
     redo,
     selectAll,
+    drawTool,
+    drawColor,
+    setDrawTool,
+    addLayer,
   } = useEditorStore();
+
+  // Drawing with a shape tool: where the drag began, and the shape so far
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const drawFrom = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
+  const [draft, setDraft] = useState<CanvasLayer | null>(null);
+  const tool = SHAPE_PRESETS.find((s) => s.id === drawTool);
+
+  const posterPoint = (e: React.PointerEvent) => {
+    const box = frameRef.current!.getBoundingClientRect();
+    const scale = box.width / width; // the page itself may be zoomed too
+    return { x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale };
+  };
+  const stopDrawing = () => {
+    drawFrom.current = null;
+    setDraft(null);
+  };
+  const isClick = (e: React.PointerEvent) =>
+    !drawFrom.current || Math.hypot(e.clientX - drawFrom.current.clientX, e.clientY - drawFrom.current.clientY) < 4;
+
+  const startDrawing = (e: React.PointerEvent) => {
+    // A second finger means pinching
+    if (!e.isPrimary) return stopDrawing();
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drawFrom.current = { ...posterPoint(e), clientX: e.clientX, clientY: e.clientY };
+  };
+  const keepDrawing = (e: React.PointerEvent) => {
+    if (!tool || !drawFrom.current || !e.isPrimary || (isClick(e) && !draft)) return;
+    const shape = shapeFromDrag(tool, drawColor, drawFrom.current, posterPoint(e), e.shiftKey);
+    setDraft({ ...shape, id: 'drawing', visible: true, locked: true, opacity: 1, anchor: 'center' } as CanvasLayer);
+  };
+  const finishDrawing = (e: React.PointerEvent) => {
+    if (!tool || !drawFrom.current || !e.isPrimary) return;
+    const shape = isClick(e)
+      ? shapeAtPoint(tool, drawColor, drawFrom.current)
+      : shapeFromDrag(tool, drawColor, drawFrom.current, posterPoint(e), e.shiftKey);
+    stopDrawing();
+    setDrawTool(null);
+    addLayer(shape as Parameters<typeof addLayer>[0]);
+  };
 
   const [guidelines, setGuidelines] = useState<AlignmentLine[]>([]);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
@@ -302,7 +354,12 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
         e.preventDefault();
         deleteSelectedLayers();
       } else if (e.key === 'Escape') {
-        clearSelection();
+        if (store.drawTool) {
+          stopDrawing();
+          store.setDrawTool(null);
+        } else clearSelection();
+      } else if (!cmdOrCtrl && !e.altKey && !e.shiftKey && DRAW_KEYS[e.key.toLowerCase()]) {
+        store.setDrawTool(DRAW_KEYS[e.key.toLowerCase()]);
       } else if (cmdOrCtrl && e.key.toLowerCase() === 'c') {
         e.preventDefault();
         copySelected();
@@ -470,6 +527,7 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
 
   return (
     <div
+      ref={frameRef}
       className="relative select-none shadow-2xl rounded-sm transition-all duration-75 shrink-0"
       style={{
         width: `${Math.round(width * zoom)}px`,
@@ -579,6 +637,13 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
             });
           })()}
 
+          {/* The shape being drawn */}
+          {draft && (
+            <Group listening={false}>
+              <CanvasLayerItem layer={draft} isSelected={false} onSelect={nothing} onChange={nothing} />
+            </Group>
+          )}
+
           {/* Dynamic Smart Alignment Guidelines */}
           {guidelines.map((guide, idx) => (
             <Line
@@ -620,7 +685,11 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
             }}
             onTransformEnd={() => setGuidelines([])}
             boundBoxFunc={(oldBox, newBox) => {
-              if (Math.abs(newBox.width) < 10 || Math.abs(newBox.height) < 10) {
+              // A line is thinner than this to begin with
+              const tooSmall = (box: typeof newBox) =>
+                (Math.abs(box.width) < 10 && Math.abs(oldBox.width) >= 10) ||
+                (Math.abs(box.height) < 10 && Math.abs(oldBox.height) >= 10);
+              if (tooSmall(newBox)) {
                 return oldBox;
               }
               if (!showGuides || Math.abs(newBox.rotation) > 0.01) return newBox;
@@ -659,7 +728,7 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
                 }
               }
 
-              if (Math.abs(snapped.width) < 10 || Math.abs(snapped.height) < 10) {
+              if (tooSmall(snapped)) {
                 return oldBox;
               }
               return snapped;
@@ -711,6 +780,20 @@ export default function KonvaStage({ onStageReady }: KonvaStageProps) {
         </Layer>
       </Stage>
     </div>
+
+      {/* Takes the pointer while a shape tool is on; reaches past the poster so a drag can start outside it */}
+      {tool && !panning && (
+        <div
+          data-draw-surface
+          className="absolute -inset-[3000px] cursor-crosshair touch-none"
+          onPointerDown={startDrawing}
+          onPointerMove={keepDrawing}
+          onPointerUp={finishDrawing}
+          onPointerCancel={stopDrawing}
+          onMouseDown={(e) => e.button === 0 && e.stopPropagation()}
+          onTouchStart={(e) => e.touches.length === 1 && e.stopPropagation()}
+        />
+      )}
 
       {/* Inline Text Quick Editor Overlay */}
       {editingTextId && editingTextPos && (

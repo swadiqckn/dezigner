@@ -4,6 +4,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import Konva from 'konva';
 import { useEditorStore } from '@/store/useEditorStore';
+import { SHAPE_PRESETS } from '@/constants/elements';
 import { 
   ZoomIn, 
   ZoomOut, 
@@ -67,6 +68,8 @@ export default function CanvasWorkspace({ onStageReady }: CanvasWorkspaceProps) 
     showGuides,
     setShowGuides,
     addLayer,
+    drawTool,
+    setDrawTool,
     selectedLayerIds,
     isMobileTextTemplatesOpen,
     bulkRows,
@@ -283,8 +286,20 @@ export default function CanvasWorkspace({ onStageReady }: CanvasWorkspaceProps) 
           }
         }}
       >
-        <KonvaStageDynamic onStageReady={onStageReady} />
+        <KonvaStageDynamic onStageReady={onStageReady} panning={!isCanvasLocked && isSpacePressed} />
       </div>
+
+      {drawTool && (
+        <div role="status" className="absolute top-3 md:top-9 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg whitespace-nowrap">
+          Drag to draw: {SHAPE_PRESETS.find((s) => s.id === drawTool)?.name}
+          <span className="hidden md:inline text-slate-300">
+            {drawTool === 'divider-line' ? 'Shift for straight angles' : 'Shift for equal sides'}
+          </span>
+          <button type="button" onClick={() => setDrawTool(null)} aria-label="Stop drawing" title="Stop drawing (Esc)" className="p-1 rounded-lg hover:bg-white/15">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Bottom Floating Status Bar (Tablet only — moved to left tool rail on Desktop) */}
       <div className="hidden sm:flex md:hidden absolute bottom-3 left-3 z-20 items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-slate-200 text-xs text-slate-600 font-medium">
