@@ -19,6 +19,7 @@ import Konva from 'konva';
 import { CanvasLayer, TextLayer, ImageLayer, ShapeLayer, IconLayer, PathLayer, BadgeLayer, GroupLayer } from '@/types/editor';
 import { getOffsetForAnchor, getLayerDimensions } from '@/utils/transformUtils';
 import { adjustImage } from '@/utils/imageAdjust';
+import { visibleCrop } from '@/utils/imageRegion';
 import { loadGoogleFont } from '@/constants/fonts';
 import { resolveFontAwesomeIcon, fontAwesomeIconToSvgMarkup } from '@/utils/fontAwesomeIcons';
 
@@ -1285,36 +1286,11 @@ const RenderImageLayer = React.forwardRef<
 
   const imgOffset = getOffsetForAnchor(layer.anchor, layer.width, layer.height || 100);
 
-  // Compute automatic object-fit: cover crop when dimensions differ from original image ratio
-  let computedCrop = layer.crop;
-  if (!computedCrop && imageObj && imageObj.naturalWidth > 0 && imageObj.naturalHeight > 0 && layer.fit !== 'fill') {
-    const boxW = layer.width || imageObj.naturalWidth;
-    const boxH = layer.height || imageObj.naturalHeight;
-    const imgW = imageObj.naturalWidth;
-    const imgH = imageObj.naturalHeight;
-    const boxRatio = boxW / boxH;
-    const imgRatio = imgW / imgH;
-
-    if (Math.abs(imgRatio - boxRatio) > 0.01) {
-      if (imgRatio > boxRatio) {
-        const cropW = imgH * boxRatio;
-        computedCrop = {
-          x: (imgW - cropW) / 2,
-          y: 0,
-          width: cropW,
-          height: imgH,
-        };
-      } else {
-        const cropH = imgW / boxRatio;
-        computedCrop = {
-          x: 0,
-          y: (imgH - cropH) / 2,
-          width: imgW,
-          height: cropH,
-        };
-      }
-    }
-  }
+  // Own crop, or an automatic object-fit: cover crop when the box differs from the picture
+  const computedCrop =
+    imageObj && imageObj.naturalWidth > 0 && imageObj.naturalHeight > 0
+      ? visibleCrop(layer, imageObj.naturalWidth, imageObj.naturalHeight)
+      : layer.crop;
 
   const clip = layer.clipShape;
   const w = layer.width || 100;

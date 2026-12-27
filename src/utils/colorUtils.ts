@@ -21,7 +21,8 @@ export function getUsedColors(layers: CanvasLayer[], background?: CanvasBackgrou
   }
   if (background?.gradient?.stops) {
     background.gradient.stops.forEach((s) => {
-      if (isValidHex(s.color)) colorSet.add(s.color.toUpperCase());
+      const c = stripAlpha(s.color);
+      if (isValidHex(c)) colorSet.add(c.toUpperCase());
     });
   }
 
@@ -44,6 +45,25 @@ export function getUsedColors(layers: CanvasLayer[], background?: CanvasBackgrou
   });
 
   return Array.from(colorSet);
+}
+
+/** "#RRGGBBAA" -> "#RRGGBB"; any other colour is returned unchanged. */
+export function stripAlpha(color: string): string {
+  return /^#[0-9A-Fa-f]{8}$/.test(color) ? color.slice(0, 7) : color;
+}
+
+/** Opacity of a hex colour as 0-100. */
+export function getAlphaPercent(color: string): number {
+  return /^#[0-9A-Fa-f]{8}$/.test(color) ? Math.round((parseInt(color.slice(7), 16) / 255) * 100) : 100;
+}
+
+/** Sets the opacity (0-100) of a hex colour. Fully opaque colours stay 6-digit. */
+export function withAlpha(color: string, percent: number): string {
+  let base = stripAlpha(color);
+  if (/^#[0-9A-Fa-f]{3}$/.test(base)) base = `#${[...base.slice(1)].map((c) => c + c).join('')}`;
+  if (!/^#[0-9A-Fa-f]{6}$/.test(base) || percent >= 100) return base;
+  const alpha = Math.round((Math.max(0, percent) / 100) * 255);
+  return `${base}${alpha.toString(16).padStart(2, '0')}`.toUpperCase();
 }
 
 function isValidHex(color?: string): boolean {
