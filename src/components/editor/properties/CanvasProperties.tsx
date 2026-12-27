@@ -84,6 +84,7 @@ export default function CanvasProperties() {
         </button>
 
         <ColorPickerSection
+          manageVariables={false}
           label="Background Color"
           value={background.color || '#FFFFFF'}
           onChange={(color) => setCanvasBackground({ type: 'solid', color })}
