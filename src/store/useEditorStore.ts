@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { 
+import {
+  ImageLayer, 
   CanvasLayer, 
   CanvasBackground, 
   CanvasDimensions, 
@@ -115,6 +116,8 @@ interface EditorState {
   deleteSelectedLayers: () => void;
   duplicateLayer: (id: string) => void;
   duplicateSelected: () => void;
+  /** Adds a piece taken from an image layer just above it, with the original's changes, as one undo step. */
+  extractFromImage: (sourceId: string, piece: Omit<ImageLayer, 'id'>, changes?: Partial<ImageLayer>) => void;
   toggleLock: (id: string) => void;
   toggleVisibility: (id: string) => void;
   renameLayer: (id: string, name: string) => void;
@@ -445,6 +448,27 @@ export const useEditorStore = create<EditorState>((set, get) => {
               : l
           ),
         selectedLayerIds: state.selectedLayerIds.filter((id) => !deletableSelectedIds.includes(id)),
+      }));
+    },
+
+    extractFromImage: (sourceId, piece, changes) => {
+      if (!get().layers.some((l) => l.id === sourceId)) return;
+      pushSnapshot();
+      const id = `layer-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      const added: ImageLayer = {
+        ...piece,
+        id,
+        visible: true,
+        locked: false,
+        deletable: true,
+        editable: true,
+        selectable: true,
+      };
+      set((state) => ({
+        layers: state.layers.flatMap((l) =>
+          l.id === sourceId ? [{ ...l, ...changes } as CanvasLayer, added] : [l]
+        ),
+        selectedLayerIds: [id],
       }));
     },
 
