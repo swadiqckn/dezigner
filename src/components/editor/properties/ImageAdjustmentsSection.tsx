@@ -17,7 +17,7 @@ const SLIDERS: Array<{ key: keyof typeof ADJUSTMENT_DEFAULTS; label: string; min
   { key: 'white', label: 'Levels: white point', min: 1, max: 255 },
 ];
 
-export default function ImageAdjustmentsSection({ layer }: { layer: ImageLayer }) {
+export default function ImageAdjustmentsSection({ layer, view }: { layer: ImageLayer; view: 'adjust' | 'colors' }) {
   const updateLayer = useEditorStore((s) => s.updateLayer);
   const variables = useEditorStore((s) => s.colorVariables);
   const [message, setMessage] = useState('');
@@ -68,9 +68,11 @@ export default function ImageAdjustmentsSection({ layer }: { layer: ImageLayer }
   const following = variables.find((v) => v.id === layer.adjustments?.follow?.id);
 
   return (
-    <div className="space-y-2.5 pt-3 border-t border-slate-100">
+    <div className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Adjustments</span>
+        <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+          {view === 'adjust' ? 'Adjustments' : 'Picture colors'}
+        </span>
         {isAdjusted(layer.adjustments) && (
           <button
             type="button"
@@ -86,6 +88,8 @@ export default function ImageAdjustmentsSection({ layer }: { layer: ImageLayer }
           </button>
         )}
       </div>
+      {view === 'colors' && (
+      <>
       <div className="flex items-center gap-1 flex-wrap">
         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mr-1">Follow color</span>
         {variables.map((v) => (
@@ -123,7 +127,9 @@ export default function ImageAdjustmentsSection({ layer }: { layer: ImageLayer }
         onChange={(patch) => change({ ...layer.adjustments, ...patch })}
         onEnd={endDrag}
       />
-      {SLIDERS.map(({ key, label, min, max, step }) => (
+      </>
+      )}
+      {view === 'adjust' && SLIDERS.map(({ key, label, min, max, step }) => (
         <label key={key} className="block space-y-0.5">
           <span className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
             <span>{label}</span>
