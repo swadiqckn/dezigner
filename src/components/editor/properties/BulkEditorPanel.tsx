@@ -3,11 +3,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Konva from 'konva';
 import * as XLSX from 'xlsx';
+import { zipSync } from 'fflate';
 import { useEditorStore } from '@/store/useEditorStore';
 import { exportCanvas } from '@/utils/exportUtils';
 import BulkProgressOverlay from '../modals/BulkProgressOverlay';
 import { parseCSVText, rowValue } from '@/utils/csvUtils';
 import { toPosterRows } from '@/utils/posterRows';
+import { applyLooks, captureVersion } from '@/utils/versions';
 import {
   Download,
   Plus,
@@ -72,6 +74,12 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const cancelled = useRef(false);
+  // Optional extras of a generation run
+  const [loopVersions, setLoopVersions] = useState(false);
+  const [randomHue, setRandomHue] = useState(false);
+  const [asZip, setAsZip] = useState(false);
+  const versionCount = useEditorStore((s) => s.versions.length);
+  const variableCount = useEditorStore((s) => s.colorVariables.length);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -201,64 +209,85 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
     if (!stage || rows.length === 0) return;
 
     setIsGenerating(true);
-    setProgress({ current: 0, total: rows.length });
     setBulkRows(rows);
 
-    const baseTemplate = bulkBaseLayers || JSON.parse(JSON.stringify(layers));
-    const prevActiveIdx = bulkActiveIndex;
+    // Rows are drawn on the canvas one by one; everything is put back afterwards.
+    const state = useEditorStore.getState();
+    const before = {
+      layers: state.layers,
+      background: state.background,
+      versions: state.versions,
+      colorVariables: state.colorVariables,
+      bulkBaseLayers: state.bulkBaseLayers,
+      bulkActiveIndex: state.bulkActiveIndex,
+      undoStack: state.undoStack,
+      redoStack: state.redoStack,
+    };
+    const design = state.bulkBaseLayers || state.layers;
+    const looks =
+      loopVersions && state.versions.length > 1
+        ? captureVersion(state.versions, state.activeVersion, design, state.background)
+        : null;
+    const count = state.bulkRows.length;
+    const safeTitle = (title || 'poster').replace(/[^a-z0-9-_]/gi, '_').toLowerCase();
+    const files: Record<string, Uint8Array> = {};
+    setProgress({ current: 0, total: count });
 
     try {
       cancelled.current = false;
-      for (let i = 0; i < rows.length; i++) {
+      for (let i = 0; i < count; i++) {
         if (cancelled.current) break;
-        setProgress({ current: i + 1, total: rows.length });
-        const rowData = rows[i];
+        setProgress({ current: i + 1, total: count });
 
-        const overrideForRow = bulkOverrides[i];
-        const imageUrls = templateVars
-          .filter((v) => v.type === 'image' && rowValue(rowData, v.id))
-          .map((v) => rowValue(rowData, v.id)!);
-        await Promise.all(imageUrls.map((url) => preloadImageUrl(url)));
+        // Row 1 takes version 1, row 2 version 2, and round again
+        const version = looks?.[i % looks.length];
+        useEditorStore.setState({
+          colorVariables: before.colorVariables,
+          versions: before.versions,
+          background: version ? version.background : before.background,
+          bulkBaseLayers: version ? applyLooks(design, version.looks) : design,
+          bulkActiveIndex: i,
+        });
+        useEditorStore.getState().goToBulkIndex(i);
+        if (randomHue) useEditorStore.getState().turnVariableHues(Math.floor(Math.random() * 360));
 
-        if (overrideForRow) {
-          useEditorStore.setState({ layers: JSON.parse(JSON.stringify(overrideForRow)) });
-        } else {
-          const injectedLayers = (JSON.parse(JSON.stringify(baseTemplate)) as typeof layers).map((l) => {
-            if (!l.isTemplate) return l;
-            const key = l.templateId || l.id;
-            const val = rowValue(rowData, key);
-            if (val === undefined) return l;
-            if (l.type === 'text') return { ...l, text: val };
-            if (l.type === 'image') return { ...l, src: val };
-            if (l.type === 'icon') {
-              return { ...l, iconName: val, svgString: val.startsWith('M') ? val : (l as any).svgString };
-            }
-            return l;
-          });
-          useEditorStore.setState({ layers: injectedLayers });
-        }
-
+        const imageUrls = useEditorStore
+          .getState()
+          .layers.flatMap((l) => (l.type === 'image' ? [l.src] : []));
+        await Promise.all(imageUrls.map(preloadImageUrl));
         await new Promise((resolve) => setTimeout(resolve, 550));
 
-        const firstVal = Object.values(rowData)[0] || `${i + 1}`;
+        const firstVal = Object.values(state.bulkRows[i])[0] || `${i + 1}`;
         const safeSuffix = String(firstVal)
           .replace(/[^a-z0-9-_]/gi, '_')
           .slice(0, 20)
           .toLowerCase();
-        const safeTitle = (title || 'poster').replace(/[^a-z0-9-_]/gi, '_').toLowerCase();
+        const filename = `${safeTitle}_${i + 1}_${safeSuffix}`;
 
         await exportCanvas(stage, {
           format,
           scale: 2,
-          filename: `${safeTitle}_${i + 1}_${safeSuffix}`,
+          filename,
+          deliver: asZip
+            ? async (blob) => {
+                files[`${filename}.${format}`] = new Uint8Array(await blob.arrayBuffer());
+              }
+            : undefined,
         });
       }
-    } finally {
-      if (prevActiveIdx !== null && prevActiveIdx >= 0 && prevActiveIdx < rows.length) {
-        goToBulkIndex(prevActiveIdx);
-      } else {
-        useEditorStore.setState({ layers: JSON.parse(JSON.stringify(baseTemplate)) });
+
+      if (asZip && !cancelled.current) {
+        // Pictures and PDFs are compressed already, so they are only stored.
+        const zip = zipSync(files, { level: 0 });
+        const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${safeTitle}.zip`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
+    } finally {
+      useEditorStore.setState(before);
       setIsGenerating(false);
     }
   };
@@ -471,6 +500,41 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="space-y-1.5">
+          {[
+            {
+              label: 'Next version for each row (loops)',
+              hint: versionCount < 2 ? 'Add a second version first' : `${versionCount} versions`,
+              checked: loopVersions && versionCount > 1,
+              disabled: versionCount < 2,
+              set: setLoopVersions,
+            },
+            {
+              label: 'Random hue for color variables',
+              hint: variableCount === 0 ? 'Add a color variable first' : 'Per file',
+              checked: randomHue && variableCount > 0,
+              disabled: variableCount === 0,
+              set: setRandomHue,
+            },
+            { label: 'Download all as one ZIP', hint: '', checked: asZip, disabled: false, set: setAsZip },
+          ].map((option) => (
+            <label
+              key={option.label}
+              className={`flex items-center gap-2 text-[11px] font-semibold ${option.disabled ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}
+            >
+              <input
+                type="checkbox"
+                checked={option.checked}
+                disabled={option.disabled}
+                onChange={(e) => option.set(e.target.checked)}
+                className="w-3.5 h-3.5 accent-purple-600"
+              />
+              <span>{option.label}</span>
+              {option.hint && <span className="ml-auto text-[10px] font-normal text-slate-400">{option.hint}</span>}
+            </label>
+          ))}
         </div>
 
         <div className="flex items-center gap-2">
