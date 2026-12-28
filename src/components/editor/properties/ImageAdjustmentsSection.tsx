@@ -5,6 +5,7 @@ import { RotateCcw } from 'lucide-react';
 import type { ImageAdjustments, ImageLayer } from '@/types/editor';
 import { useEditorStore } from '@/store/useEditorStore';
 import { ADJUSTMENT_DEFAULTS, isAdjusted, mainColor, matchColor } from '@/utils/imageAdjust';
+import RemoveColorControls from './RemoveColorControls';
 
 const SLIDERS: Array<{ key: keyof typeof ADJUSTMENT_DEFAULTS; label: string; min: number; max: number; step?: number }> = [
   { key: 'hue', label: 'Hue', min: -180, max: 180 },
@@ -117,6 +118,11 @@ export default function ImageAdjustmentsSection({ layer }: { layer: ImageLayer }
         </p>
       )}
       {message && <p className="text-[10px] font-semibold text-rose-600">{message}</p>}
+      <RemoveColorControls
+        layer={layer}
+        onChange={(patch) => change({ ...layer.adjustments, ...patch })}
+        onEnd={endDrag}
+      />
       {SLIDERS.map(({ key, label, min, max, step }) => (
         <label key={key} className="block space-y-0.5">
           <span className="flex items-center justify-between text-[10px] font-semibold text-slate-600">

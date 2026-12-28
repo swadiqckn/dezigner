@@ -111,6 +111,9 @@ export interface ImageAdjustments {
   gamma?: number; // levels: midtones, 1 is unchanged
   /** Hue, saturation and lightness come from a colour variable: `base` (the picture's main colour) is turned into it. */
   follow?: { id: string; base: string };
+  /** Pixels of these colours ("#RRGGBB"), and ones near them, are made see-through. */
+  removeColors?: string[];
+  removeRange?: number; // 0 (only that colour) to 100 (all its shades)
 }
 
 export interface ImageLayer extends BaseLayer {

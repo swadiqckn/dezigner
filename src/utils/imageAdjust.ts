@@ -1,6 +1,8 @@
 import type { ImageAdjustments } from '@/types/editor';
 
-export const ADJUSTMENT_DEFAULTS: Required<Omit<ImageAdjustments, 'follow'>> = {
+export const REMOVE_RANGE = 15;
+
+export const ADJUSTMENT_DEFAULTS: Required<Omit<ImageAdjustments, 'follow' | 'removeColors' | 'removeRange'>> = {
   hue: 0,
   saturation: 0,
   lightness: 0,
@@ -11,7 +13,9 @@ export const ADJUSTMENT_DEFAULTS: Required<Omit<ImageAdjustments, 'follow'>> = {
 };
 
 export const isAdjusted = (a?: ImageAdjustments) =>
-  !!a && Object.entries(ADJUSTMENT_DEFAULTS).some(([k, v]) => (a[k as keyof typeof ADJUSTMENT_DEFAULTS] ?? v) !== v);
+  !!a &&
+  (!!a.removeColors?.length ||
+    Object.entries(ADJUSTMENT_DEFAULTS).some(([k, v]) => (a[k as keyof typeof ADJUSTMENT_DEFAULTS] ?? v) !== v));
 
 /** The colour matrix that turns every hue by so many degrees about the grey axis. */
 function hueTurn(degrees: number) {
@@ -25,9 +29,56 @@ function hueTurn(degrees: number) {
   ];
 }
 
-/** Changes RGBA pixels in place: levels, contrast, hue and saturation, then lightness. */
+/** A colour as brightness and two colour differences, which are both zero for a grey. */
+const shade = (r: number, g: number, b: number) => {
+  const y = 0.299 * r + 0.587 * g + 0.114 * b;
+  return [y, (b - y) * 1.41, (r - y) * 1.78];
+};
+
+const GREY = 25; // colour differences smaller than this look grey
+
+/**
+ * Makes see-through the pixels near any of the colours. A wider range reaches
+ * darker and lighter shades: at full range a grey takes every grey from black to
+ * white, and a colour takes its dark and pale shades, but never another colour.
+ */
+export function removeColors(data: Uint8ClampedArray, colors: string[], range: number) {
+  const targets = colors.map((hex) => {
+    const [r, g, b] = channels(hex);
+    const [y, u, v] = shade(r, g, b);
+    return { y, u, v, chroma: Math.hypot(u, v), hue: Math.atan2(v, u) };
+  });
+  const lightReach = 4 + range * 2.55;
+  const greyReach = 8 + range * 0.5;
+  const hueReach = ((4 + range * 0.2) * Math.PI) / 180;
+  const fade = 12; // a soft edge, so outlines do not turn jagged
+
+  for (let i = 0; i < data.length; i += 4) {
+    const [y, u, v] = shade(data[i], data[i + 1], data[i + 2]);
+    const chroma = Math.hypot(u, v);
+    let past = Infinity; // how far outside the nearest colour's reach
+    for (const t of targets) {
+      let out = Math.abs(y - t.y) - lightReach;
+      if (t.chroma < GREY) {
+        out = Math.max(out, Math.hypot(u - t.u, v - t.v) - greyReach);
+      } else {
+        let turn = Math.abs(Math.atan2(v, u) - t.hue);
+        if (turn > Math.PI) turn = 2 * Math.PI - turn;
+        out = Math.max(out, (turn - hueReach) * chroma, Math.abs(chroma - t.chroma) - (8 + range * 3), GREY - chroma);
+      }
+      past = Math.min(past, out);
+    }
+    if (past < fade) data[i + 3] *= Math.max(0, past / fade);
+  }
+}
+
+/** Changes RGBA pixels in place: removed colours, levels, contrast, hue and saturation, then lightness. */
 export function adjustPixels(data: Uint8ClampedArray, adjustments: ImageAdjustments) {
   const { hue, saturation, lightness, contrast, black, white, gamma } = { ...ADJUSTMENT_DEFAULTS, ...adjustments };
+  // Before the rest, so the colours chosen are those of the original picture
+  if (adjustments.removeColors?.length) {
+    removeColors(data, adjustments.removeColors, adjustments.removeRange ?? REMOVE_RANGE);
+  }
 
   // Levels and contrast treat each channel alike, so they are looked up.
   const slope = contrast >= 0 ? 1 / Math.max(0.01, 1 - contrast / 100) : 1 + contrast / 100;
