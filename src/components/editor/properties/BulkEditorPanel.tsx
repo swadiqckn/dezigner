@@ -40,13 +40,26 @@ function preloadImageUrl(src: string): Promise<void> {
   });
 }
 
-/** Text made safe for a file name; letters of every script are kept. */
+const NAME_PATTERN_KEY = 'dezigner_bulk_file_name';
+
+/** Drops what a file name may not hold; everything else stays as typed. */
 function fileSafe(text: string): string {
   return text
-    .trim()
-    .replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '_')
-    .slice(0, 60)
-    .toLowerCase();
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[ .]+|[ .]+$/g, '')
+    .slice(0, 150);
+}
+
+/** Fills "{placeholders}" in. An empty one takes its neighbouring separator with it. */
+function fillPattern(pattern: string, valueOf: (key: string) => string | undefined): string {
+  const filled = pattern.replace(/\{([^{}]+)\}/g, (whole, key) => {
+    const value = valueOf(key);
+    if (value === undefined) return whole;
+    return fileSafe(value).slice(0, 60) || '\u0000';
+  });
+  // eslint-disable-next-line no-control-regex
+  return fileSafe(filled.replace(/[ _-]*\u0000(?=[ _.-]|$)/g, '').replace(/\u0000[ _-]*/g, ''));
 }
 
 interface BulkEditorPanelProps {
@@ -87,15 +100,46 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
   const [loopVersions, setLoopVersions] = useState(false);
   const [randomHue, setRandomHue] = useState(false);
   const [asZip, setAsZip] = useState(false);
-  // The column that names the files; empty means the first one
-  const [nameVar, setNameVar] = useState('');
-  const nameId = templateVars.some((v) => v.id === nameVar) ? nameVar : templateVars[0]?.id;
-  /** "title_3_value", without the extension. */
+  // What the files are called: variables in braces mixed with any other text
+  const [typedPattern, setTypedPattern] = useState<string | null>(null);
+  const [savedPattern] = useState(() =>
+    typeof window === 'undefined' ? null : window.localStorage.getItem(NAME_PATTERN_KEY)
+  );
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const placeholders = ['title', 'number', ...templateVars.map((v) => v.id)];
+  const defaultPattern = `{title}_{number}_{${templateVars[0]?.id}}`;
+  // A name saved for another design may ask for variables this one does not have.
+  const savedFits = !!savedPattern?.match(/\{[^{}]+\}/g)?.every((m) => placeholders.includes(m.slice(1, -1)));
+  const pattern = typedPattern ?? (savedFits ? savedPattern! : defaultPattern);
+  const setPattern = (next: string) => {
+    setTypedPattern(next);
+    window.localStorage.setItem(NAME_PATTERN_KEY, next);
+  };
+  const insertPlaceholder = (key: string) => {
+    const input = nameRef.current;
+    const start = input?.selectionStart ?? pattern.length;
+    const end = input?.selectionEnd ?? pattern.length;
+    const before = pattern.slice(0, start);
+    const added = `${before && !/[ _-]$/.test(before) ? '_' : ''}{${key}}`;
+    setPattern(before + added + pattern.slice(end));
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(start + added.length, start + added.length);
+    });
+  };
+  /** The file name of a row, without the extension. */
   const fileNameFor = (row: Record<string, string>, index: number) => {
-    const value = nameId ? rowValue(row, nameId) ?? '' : '';
-    // A picture's address makes no sense as a name
-    const usable = /^(data:|blob:|https?:)/i.test(value) ? '' : fileSafe(value);
-    return [fileSafe(title || '') || 'poster', index + 1, usable].filter(Boolean).join('_');
+    const name = fillPattern(pattern, (key) => {
+      if (templateVars.some((v) => v.id === key)) {
+        const value = rowValue(row, key) ?? '';
+        // A picture's address makes no sense as a name
+        return /^(data:|blob:|https?:)/i.test(value) ? '' : value;
+      }
+      if (key === 'number') return String(index + 1);
+      if (key === 'title') return title || 'poster';
+      return undefined;
+    });
+    return name || `${fileSafe(title || '') || 'poster'}_${index + 1}`;
   };
   const versionCount = useEditorStore((s) => s.versions.length);
   const variableCount = useEditorStore((s) => s.colorVariables.length);
@@ -249,6 +293,7 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
         : null;
     const count = state.bulkRows.length;
     const files: Record<string, Uint8Array> = {};
+    const usedNames = new Set<string>();
     setProgress({ current: 0, total: count });
 
     try {
@@ -275,7 +320,11 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
         await Promise.all(imageUrls.map(preloadImageUrl));
         await new Promise((resolve) => setTimeout(resolve, 550));
 
-        const filename = fileNameFor(state.bulkRows[i], i);
+        // Rows with the same name are numbered, or one would replace the other
+        const wanted = fileNameFor(state.bulkRows[i], i);
+        let filename = wanted;
+        for (let n = 2; usedNames.has(filename.toLowerCase()); n++) filename = `${wanted}_${n}`;
+        usedNames.add(filename.toLowerCase());
 
         await exportCanvas(stage, {
           format,
@@ -515,27 +564,40 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
           </div>
         </div>
 
-        <label className="block space-y-1">
-          <span className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-slate-600 shrink-0">File name from:</span>
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-600 shrink-0">File name:</span>
+            <input
+              ref={nameRef}
+              type="text"
+              value={pattern}
+              onChange={(e) => setPattern(e.target.value)}
+              aria-label="File name"
+              spellCheck={false}
+              className="flex-1 min-w-0 text-[11px] font-mono text-slate-800 bg-white border border-slate-200 rounded-lg px-2 py-1 outline-none focus:border-purple-500"
+            />
             <select
-              value={nameId}
-              onChange={(e) => setNameVar(e.target.value)}
-              className="min-w-0 max-w-[180px] text-[11px] font-bold text-slate-800 bg-white border border-slate-200 rounded-lg px-2 py-1 outline-none focus:border-purple-500"
+              value=""
+              onChange={(e) => insertPlaceholder(e.target.value)}
+              aria-label="Add a variable to the file name"
+              className="w-16 text-[11px] font-bold text-purple-700 bg-purple-50 border border-purple-200 rounded-lg px-1 py-1 outline-none"
             >
-              {templateVars.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.id}
+              <option value="" disabled>
+                + Add
+              </option>
+              {placeholders.map((key) => (
+                <option key={key} value={key}>
+                  {key}
                 </option>
               ))}
             </select>
-          </span>
+          </div>
           {rows.length > 0 && (
             <span className="block text-[10px] text-slate-400 truncate text-right">
               {fileNameFor(rows[0], 0)}.{format}
             </span>
           )}
-        </label>
+        </div>
 
         <div className="space-y-1.5">
           {[
