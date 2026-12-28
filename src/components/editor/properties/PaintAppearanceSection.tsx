@@ -9,7 +9,19 @@ import ImageAdjustmentsSection from './ImageAdjustmentsSection';
 import ImageSelectModal from '../modals/ImageSelectModal';
 import GradientOpacity, { checkerboard } from './GradientOpacity';
 import { getAlphaPercent, stripAlpha, withAlpha } from '@/utils/colorUtils';
-import { ChevronDown, Crop, RotateCcw, Wand2, X } from 'lucide-react';
+import {
+  ChevronDown,
+  Contrast,
+  Crop,
+  Droplet,
+  PaintBucket,
+  Palette,
+  RotateCcw,
+  Square,
+  SquareStack,
+  Wand2,
+  X,
+} from 'lucide-react';
 
 interface PaintAppearanceSectionProps {
   layer: CanvasLayer;
@@ -182,6 +194,7 @@ function BlendModeSelect({
 
 export default function PaintAppearanceSection({ layer, onChange }: PaintAppearanceSectionProps) {
   const { background, setIsGenerativeStudioOpen, layers } = useEditorStore();
+  const [chosenTab, setChosenTab] = React.useState('');
   const [selectingAreaOf, setSelectingAreaOf] = React.useState<string | null>(null);
   // Pieces cannot be taken from a picture that is grouped or protected.
   const canSelectArea =
@@ -292,10 +305,41 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
   const backdropBlur = Math.round(layer.backdropBlur || 0);
   const supportsBackdropBlur = layer.type === 'rect' || layer.type === 'circle';
 
+  // One group of controls shows at a time, picked from the icons on top.
+  const adjustable = layer.type === 'image' && layer.editable !== false;
+  const tabs = [
+    { id: 'fill', label: 'Fill', icon: PaintBucket, show: hasFill },
+    { id: 'adjust', label: 'Adjust', icon: Contrast, show: adjustable },
+    { id: 'colors', label: 'Colors', icon: Palette, show: adjustable },
+    { id: 'blend', label: 'Opacity', icon: Droplet, show: true },
+    { id: 'border', label: 'Border', icon: Square, show: hasBorder },
+    { id: 'shadow', label: 'Shadow', icon: SquareStack, show: hasShadow },
+  ].filter((t) => t.show);
+  // The choice stays while moving between layers that have it.
+  const tab = tabs.some((t) => t.id === chosenTab) ? chosenTab : tabs[0].id;
+
   return (
     <div className="space-y-4">
-      {/* 1. Opacity & Blending Mode (Top) */}
-      <div className="space-y-3 pb-3 border-b border-slate-100">
+      <div role="tablist" className="sticky -top-4 z-10 -mt-4 -mx-4 px-4 py-2 flex gap-1 bg-white border-b border-slate-100">
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setChosenTab(id)}
+            className={`flex-1 flex flex-col items-center gap-0.5 py-1 rounded-lg text-[10px] font-bold transition-colors ${
+              tab === id ? 'bg-purple-50 text-purple-700' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'blend' && (
+      <div className="space-y-3">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
@@ -372,9 +416,10 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
           </div>
         )}
       </div>
+      )}
 
-      {layer.type === 'image' && layer.editable !== false && <ImageAdjustmentsSection layer={layer as ImageLayer} />}
-      {canSelectArea && (
+      {(tab === 'adjust' || tab === 'colors') && <ImageAdjustmentsSection layer={layer as ImageLayer} view={tab} />}
+      {tab === 'adjust' && canSelectArea && (
         <button
           type="button"
           onClick={() => setSelectingAreaOf(layer.id)}
@@ -389,7 +434,7 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
       )}
 
       {/* 2. Fill Method Tabs: Solid | Gradient | Texture */}
-      {hasFill && (
+      {tab === 'fill' && (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
             {(['solid', 'gradient', 'texture'] as const).map((tab) => (
@@ -674,8 +719,8 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
       )}
 
       {/* 3. Border & Stroke (Master Toggle) */}
-      {hasBorder && (
-        <div className="pt-3 border-t border-slate-100 space-y-2.5">
+      {tab === 'border' && (
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
               Border & Stroke
@@ -735,8 +780,8 @@ export default function PaintAppearanceSection({ layer, onChange }: PaintAppeara
       )}
 
       {/* 4. Drop Shadow (Master Toggle) */}
-      {hasShadow && (
-        <div className="pt-3 border-t border-slate-100 space-y-2.5">
+      {tab === 'shadow' && (
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
               Drop Shadow
