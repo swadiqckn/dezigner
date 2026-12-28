@@ -142,6 +142,8 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
     return name || `${fileSafe(title || '') || 'poster'}_${index + 1}`;
   };
   const versionCount = useEditorStore((s) => s.versions.length);
+  const splitCommas = useEditorStore((s) => s.bulkSplitCommas);
+  const setSplitCommas = useEditorStore((s) => s.setBulkSplitCommas);
   const variableCount = useEditorStore((s) => s.colorVariables.length);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -614,6 +616,17 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
               checked: randomHue && variableCount > 0,
               disabled: variableCount === 0,
               set: setRandomHue,
+            },
+            {
+              label: 'Split "A, B" into the next free layer',
+              hint: '',
+              checked: splitCommas,
+              disabled: false,
+              set: (on: boolean) => {
+                setSplitCommas(on);
+                // The preview on the canvas follows at once
+                if (bulkActiveIndex !== null) goToBulkIndex(bulkActiveIndex);
+              },
             },
             { label: 'Download all as one ZIP', hint: '', checked: asZip, disabled: false, set: setAsZip },
           ].map((option) => (

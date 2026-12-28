@@ -101,6 +101,8 @@ interface EditorState {
 
   // Bulk Preview & Per-Entry Override Cache
   bulkRows: Array<Record<string, string>>;
+  /** Shares a cell such as "A, B" out over the layers of its variable. */
+  bulkSplitCommas: boolean;
   bulkActiveIndex: number | null;
   bulkBaseLayers: CanvasLayer[] | null;
   bulkOverrides: Record<number, CanvasLayer[]>;
@@ -233,6 +235,7 @@ interface EditorState {
   applyTemplateValues: (values: Record<string, string>) => void;
   getTemplateVariables: () => TemplateLayerVariable[];
   setBulkRows: (rows: Array<Record<string, string>>) => void;
+  setBulkSplitCommas: (split: boolean) => void;
   enterBulkPreview: (index?: number) => void;
   exitBulkPreview: () => void;
   goToBulkIndex: (index: number) => void;
@@ -410,6 +413,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     activeMobileProperty: null,
     isMobileTextTemplatesOpen: false,
     bulkRows: [],
+    bulkSplitCommas: typeof window !== 'undefined' && !!window.localStorage.getItem('dezigner_bulk_split_commas'),
     bulkActiveIndex: null,
     bulkBaseLayers: null,
     bulkOverrides: {},
@@ -1565,6 +1569,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
               : (l as any).iconName || ''),
         }));
     },
+    setBulkSplitCommas: (split) => {
+      set({ bulkSplitCommas: split });
+      if (typeof window !== 'undefined') localStorage.setItem('dezigner_bulk_split_commas', split ? '1' : '');
+      const { bulkActiveIndex } = get();
+      if (bulkActiveIndex !== null) get().goToBulkIndex(bulkActiveIndex);
+    },
     setBulkRows: (rows) => {
       const { bulkBaseLayers, layers } = get();
       set({ bulkRows: toPosterRows(rows, bulkBaseLayers || layers) });
@@ -1602,7 +1612,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (overrideLayers) {
         nextLayers = JSON.parse(JSON.stringify(overrideLayers));
       } else {
-        const tied = tiedLayerValues(rowData, base);
+        const tied = tiedLayerValues(rowData, base, get().bulkSplitCommas);
         nextLayers = (JSON.parse(JSON.stringify(base)) as CanvasLayer[]).map((l) => {
           if (!l.isTemplate) return l;
           const key = l.templateId || l.id;
