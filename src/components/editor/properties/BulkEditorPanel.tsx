@@ -40,6 +40,15 @@ function preloadImageUrl(src: string): Promise<void> {
   });
 }
 
+/** Text made safe for a file name; letters of every script are kept. */
+function fileSafe(text: string): string {
+  return text
+    .trim()
+    .replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '_')
+    .slice(0, 60)
+    .toLowerCase();
+}
+
 interface BulkEditorPanelProps {
   stage: Konva.Stage | null;
   onAfterDone?: () => void;
@@ -78,6 +87,16 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
   const [loopVersions, setLoopVersions] = useState(false);
   const [randomHue, setRandomHue] = useState(false);
   const [asZip, setAsZip] = useState(false);
+  // The column that names the files; empty means the first one
+  const [nameVar, setNameVar] = useState('');
+  const nameId = templateVars.some((v) => v.id === nameVar) ? nameVar : templateVars[0]?.id;
+  /** "title_3_value", without the extension. */
+  const fileNameFor = (row: Record<string, string>, index: number) => {
+    const value = nameId ? rowValue(row, nameId) ?? '' : '';
+    // A picture's address makes no sense as a name
+    const usable = /^(data:|blob:|https?:)/i.test(value) ? '' : fileSafe(value);
+    return [fileSafe(title || '') || 'poster', index + 1, usable].filter(Boolean).join('_');
+  };
   const versionCount = useEditorStore((s) => s.versions.length);
   const variableCount = useEditorStore((s) => s.colorVariables.length);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -229,7 +248,6 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
         ? captureVersion(state.versions, state.activeVersion, design, state.background)
         : null;
     const count = state.bulkRows.length;
-    const safeTitle = (title || 'poster').replace(/[^a-z0-9-_]/gi, '_').toLowerCase();
     const files: Record<string, Uint8Array> = {};
     setProgress({ current: 0, total: count });
 
@@ -257,12 +275,7 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
         await Promise.all(imageUrls.map(preloadImageUrl));
         await new Promise((resolve) => setTimeout(resolve, 550));
 
-        const firstVal = Object.values(state.bulkRows[i])[0] || `${i + 1}`;
-        const safeSuffix = String(firstVal)
-          .replace(/[^a-z0-9-_]/gi, '_')
-          .slice(0, 20)
-          .toLowerCase();
-        const filename = `${safeTitle}_${i + 1}_${safeSuffix}`;
+        const filename = fileNameFor(state.bulkRows[i], i);
 
         await exportCanvas(stage, {
           format,
@@ -282,7 +295,7 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
         const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }));
         const link = document.createElement('a');
         link.href = url;
-        link.download = `${safeTitle}.zip`;
+        link.download = `${fileSafe(title || '') || 'poster'}.zip`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
@@ -501,6 +514,28 @@ export default function BulkEditorPanel({ stage, onAfterDone }: BulkEditorPanelP
             ))}
           </div>
         </div>
+
+        <label className="block space-y-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-slate-600 shrink-0">File name from:</span>
+            <select
+              value={nameId}
+              onChange={(e) => setNameVar(e.target.value)}
+              className="min-w-0 max-w-[180px] text-[11px] font-bold text-slate-800 bg-white border border-slate-200 rounded-lg px-2 py-1 outline-none focus:border-purple-500"
+            >
+              {templateVars.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.id}
+                </option>
+              ))}
+            </select>
+          </span>
+          {rows.length > 0 && (
+            <span className="block text-[10px] text-slate-400 truncate text-right">
+              {fileNameFor(rows[0], 0)}.{format}
+            </span>
+          )}
+        </label>
 
         <div className="space-y-1.5">
           {[
